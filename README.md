@@ -106,7 +106,7 @@ Use the **ITA / ENG** switch in the extension header. Each player can choose a l
 
 ## Campaign appearance and character creation
 
-The narrator can choose a shared campaign appearance: Classic, Fantasy, Sci-fi, Horror / Dark fantasy, or Noir / Mystery. The theme changes the interface palette and decorative styling without changing the character-sheet layout.
+The narrator can choose a shared campaign appearance: Classic, Fantasy, Sci-fi, Horror / Dark fantasy, or Noir / Mystery. Each theme changes the palette and presentation without changing the character-sheet layout: Classic uses clean solid borders and sans-serif headings; Fantasy adds parchment-like double borders and serif headings; Sci-fi uses technical accent rules and monospaced metadata; Horror uses darker crimson-edged panels and serif headings; Noir uses monochrome borders, double-rule headings, and typewriter-style metadata.
 
 In the Narrator console, narrators can configure character creation fields (archetype, qualities, abilities, and traits) as open text, suggested options, or allowed options only. They can paste or import a line-based `.txt` / `.csv` list into each field; imported options are added to the draft list, with duplicates removed. Each field supports up to 20 options of 80 characters each. Existing character entries are preserved if a list changes; entries outside a newly restricted list are flagged for review. These restrictions guide and validate use of the extension UI; they are not server-side tamper protection.
 

@@ -261,9 +261,26 @@ body {
   text-transform: uppercase;
 }
 
+:root[data-theme="classic"] .card,
+:root[data-theme="classic"] .timeline-content,
+:root[data-theme="classic"] .gm-grid > section,
+:root[data-theme="classic"] .codex-entry,
+:root[data-theme="classic"] .tabs button {
+  border-style: solid;
+  border-color: var(--line);
+}
+
+:root[data-theme="classic"] .header h1,
+:root[data-theme="classic"] .card h2,
+:root[data-theme="classic"] .card h3 {
+  font-family: "Barlow Condensed", Inter, Arial, sans-serif;
+}
+
 :root[data-theme="fantasy"] .header h1,
 :root[data-theme="fantasy"] .card h2,
-:root[data-theme="fantasy"] .card h3 {
+:root[data-theme="fantasy"] .card h3,
+:root[data-theme="fantasy"] .timeline-content h3,
+:root[data-theme="fantasy"] .gm-console h3 {
   font-family: Georgia, "Times New Roman", serif;
   letter-spacing: 0.02em;
 }
@@ -275,41 +292,87 @@ body {
   box-shadow: inset 0 0 0 1px var(--surface-edge);
 }
 
+:root[data-theme="fantasy"] .card,
+:root[data-theme="fantasy"] .timeline-content,
+:root[data-theme="fantasy"] .gm-grid > section,
+:root[data-theme="fantasy"] .codex-entry,
+:root[data-theme="fantasy"] .tabs button {
+  border: 3px double var(--line);
+}
+
 :root[data-theme="sci-fi"] .header h1,
 :root[data-theme="sci-fi"] .card h2,
-:root[data-theme="sci-fi"] .card h3 {
+:root[data-theme="sci-fi"] .card h3,
+:root[data-theme="sci-fi"] .timeline-content h3,
+:root[data-theme="sci-fi"] .gm-console h3 {
   letter-spacing: 0.1em;
 }
 
 :root[data-theme="sci-fi"] .card,
 :root[data-theme="sci-fi"] .timeline-content,
-:root[data-theme="sci-fi"] .gm-grid > section {
+:root[data-theme="sci-fi"] .gm-grid > section,
+:root[data-theme="sci-fi"] .codex-entry {
   border-left: 3px solid var(--accent);
+  box-shadow: inset 0 0 0 1px var(--surface-edge);
+}
+
+:root[data-theme="sci-fi"] .status,
+:root[data-theme="sci-fi"] .timeline-meta,
+:root[data-theme="sci-fi"] .pool-badge,
+:root[data-theme="sci-fi"] .campaign-dashboard b {
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
 }
 
 :root[data-theme="horror"] .header h1,
 :root[data-theme="horror"] .card h2,
-:root[data-theme="horror"] .card h3 {
+:root[data-theme="horror"] .card h3,
+:root[data-theme="horror"] .timeline-content h3,
+:root[data-theme="horror"] .gm-console h3 {
+  font-family: Georgia, "Times New Roman", serif;
   letter-spacing: 0.06em;
 }
 
 :root[data-theme="horror"] .card,
 :root[data-theme="horror"] .timeline-content,
-:root[data-theme="horror"] .gm-grid > section {
+:root[data-theme="horror"] .gm-grid > section,
+:root[data-theme="horror"] .codex-entry,
+:root[data-theme="horror"] .tabs button {
   border-top: 2px solid var(--line-strong);
+  border-left: 3px solid var(--accent);
+  box-shadow: inset 0 0 0 1px var(--surface-edge);
 }
 
 :root[data-theme="noir"] .header h1,
 :root[data-theme="noir"] .card h2,
-:root[data-theme="noir"] .card h3 {
+:root[data-theme="noir"] .card h3,
+:root[data-theme="noir"] .timeline-content h3,
+:root[data-theme="noir"] .gm-console h3 {
   font-family: Georgia, "Times New Roman", serif;
   letter-spacing: 0.04em;
+}
+
+:root[data-theme="noir"] .card h2 {
+  border-bottom: 3px double var(--line);
+  padding-bottom: 0.25em;
+}
+
+:root[data-theme="noir"] .card,
+:root[data-theme="noir"] .tabs button,
+:root[data-theme="noir"] .codex-entry {
+  border-color: var(--line-strong);
 }
 
 :root[data-theme="noir"] .entry,
 :root[data-theme="noir"] .timeline-content,
 :root[data-theme="noir"] .gm-hero-card {
   border-left: 4px solid var(--line-strong);
+}
+
+:root[data-theme="noir"] .status,
+:root[data-theme="noir"] .timeline-meta,
+:root[data-theme="noir"] .codex-category,
+:root[data-theme="noir"] .campaign-dashboard b {
+  font-family: "Courier New", monospace;
 }
 
 .creation-rules {
