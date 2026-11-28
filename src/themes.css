@@ -244,7 +244,8 @@ body {
 }
 
 .theme-control select {
-  max-width: 128px;
+  width: 190px;
+  max-width: 42vw;
   border: 1px solid var(--line);
   border-radius: 0;
   padding: 5px 6px;

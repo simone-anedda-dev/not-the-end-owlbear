@@ -68,3 +68,36 @@
 .compact-mode .help-install{grid-template-columns:1fr}
 .compact-mode .help-manifest{white-space:normal;overflow-wrap:anywhere}
 .compact-mode .help-grid{grid-template-columns:1fr}
+
+.tabs.codex-tabs button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.1;
+}
+
+@media (max-width: 360px) {
+  .header,
+  .compact-mode .header {
+    padding-top: 82px;
+  }
+
+  .header-actions,
+  .compact-mode .header-actions {
+    left: 10px;
+    right: 10px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px;
+  }
+
+  .header-actions .theme-control,
+  .compact-mode .header-actions .theme-control {
+    grid-column: 1 / -1;
+  }
+
+  .header-actions .theme-control select,
+  .compact-mode .header-actions .theme-control select {
+    width: 100%;
+    max-width: none;
+  }
+}
