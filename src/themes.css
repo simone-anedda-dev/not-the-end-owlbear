@@ -367,6 +367,41 @@ body {
   resize: vertical;
 }
 
+.option-import {
+  display: grid;
+  gap: 6px;
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
+
+.option-import summary {
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.option-import p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.option-import input[type="file"] {
+  min-width: 0;
+  width: 100%;
+  color: var(--ink);
+  font-size: 11px;
+}
+
+.option-import .btn {
+  justify-self: start;
+}
+
+.option-import [data-import-status] {
+  min-height: 1em;
+  color: var(--muted);
+}
+
 .trait-adder {
   align-items: start;
 }

@@ -63,3 +63,41 @@ export function normaliseCampaign(value: unknown): CampaignConfig {
 export function isAllowedOption(rule: CharacterRule, value: string): boolean {
   return rule.mode !== "restricted" || rule.options.some((option) => option.toLocaleLowerCase() === value.trim().toLocaleLowerCase());
 }
+
+export function parseCharacterOptions(value: string): string[] {
+  const seen = new Set<string>();
+
+  return value
+    .replace(/^\uFEFF/, "")
+    .split(/\r\n?|\n/)
+    .map((entry) => {
+      const trimmed = entry.trim();
+      return trimmed.startsWith('"') && trimmed.endsWith('"')
+        ? trimmed.slice(1, -1).replace(/""/g, '"').trim()
+        : trimmed;
+    })
+    .filter((option) => option.length > 0)
+    .filter((option) => {
+      const key = option.toLocaleLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+}
+
+export type CharacterOptionMergeResult =
+  | { ok: true; options: string[]; added: number }
+  | { ok: false; reason: "empty" | "invalid" };
+
+export function mergeCharacterOptions(currentValue: string, importedValue: string): CharacterOptionMergeResult {
+  const imported = parseCharacterOptions(importedValue);
+  if (!imported.length) return { ok: false, reason: "empty" };
+
+  const current = parseCharacterOptions(currentValue);
+  const options = parseCharacterOptions([...current, ...imported].join("\n"));
+  if (options.length > 20 || options.some((option) => option.length > 80)) {
+    return { ok: false, reason: "invalid" };
+  }
+
+  return { ok: true, options, added: options.length - current.length };
+}

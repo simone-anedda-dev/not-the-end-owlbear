@@ -108,7 +108,7 @@ Use the **ITA / ENG** switch in the extension header. Each player can choose a l
 
 The narrator can choose a shared campaign appearance: Classic, Fantasy, Sci-fi, Horror / Dark fantasy, or Noir / Mystery. The theme changes the interface palette and decorative styling without changing the character-sheet layout.
 
-In the Narrator console, narrators can configure character creation fields (archetype, qualities, abilities, and traits) as open text, suggested options, or allowed options only. Existing character entries are preserved if a list changes; entries outside a newly restricted list are flagged for review. These restrictions guide and validate use of the extension UI; they are not server-side tamper protection.
+In the Narrator console, narrators can configure character creation fields (archetype, qualities, abilities, and traits) as open text, suggested options, or allowed options only. They can paste or import a line-based `.txt` / `.csv` list into each field; imported options are added to the draft list, with duplicates removed. Each field supports up to 20 options of 80 characters each. Existing character entries are preserved if a list changes; entries outside a newly restricted list are flagged for review. These restrictions guide and validate use of the extension UI; they are not server-side tamper protection.
 
 ## Privacy and data
 
