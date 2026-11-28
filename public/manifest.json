@@ -1,8 +1,10 @@
 {
   "name": "Not the End Companion",
-  "version": "0.12.3",
+  "version": "0.12.4",
   "manifest_version": 1,
-  "description": "An unofficial HexSys-inspired hero and token-bag companion.",
+  "description": "Bilingual hero sheets, HexSys tests, rules, timeline, and narrator tools.",
+  "author": "Dahir90",
+  "homepage_url": "https://github.com/Dahir90/not-the-end-owlbear",
   "icon": "https://dahir90.github.io/not-the-end-owlbear/icon.svg",
   "action": {
     "title": "Not the End",
