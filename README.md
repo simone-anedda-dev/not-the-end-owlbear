@@ -1,135 +1,169 @@
-# Not the End Companion – Owlbear Rodeo MVP
+# Not the End Companion for Owlbear Rodeo
 
-A small browser-only Owlbear Rodeo extension prototype for private playtesting.
+![Not the End Companion logo](public/logo-v1.png)
 
-## Included
+A bilingual, browser-based companion extension for playing **Not the End** in **Owlbear Rodeo**.
 
-- Local hero name, concept and trait list
-- Shared test setup stored in Owlbear room metadata
-- Light/dark token bag
-- Private local draw followed by deliberate reveal
-- Shared revealed-result history (latest 20 entries)
-- Standalone preview mode outside Owlbear
+The extension provides shared hero sheets, a draggable HexSys-inspired hive, token draws, a bilingual rules reference, session history, and narrator tools. It is designed to run entirely inside an Owlbear Rodeo room, with no installation required for players.
 
-## Run locally
+> **Unofficial fan-made project.** This extension is not affiliated with or endorsed by the creators or publishers of *Not the End* or by Owlbear Rodeo. No official illustrations are included.
+
+## Install
+
+Add this manifest URL as a custom extension in Owlbear Rodeo:
+
+```text
+https://dahir90.github.io/not-the-end-owlbear/manifest.json
+```
+
+Then enable **Not the End Companion** in the Owlbear Rodeo room. Players joining that room can use the extension from the room's extension menu.
+
+## Live extension
+
+- Extension: https://dahir90.github.io/not-the-end-owlbear/
+- Manifest: https://dahir90.github.io/not-the-end-owlbear/manifest.json
+- Source: https://github.com/Dahir90/not-the-end-owlbear
+
+## Features
+
+### Shared hero sheets
+
+- Hero name and character image
+- “What I risk for” field
+- Notes areas
+- Archetype
+- Draggable hexagonal hive
+- Editable qualities, abilities, and traits
+- Four misfortune slots
+- Adrenaline and Confusion states
+- Read-only viewing of other connected players' sheets
+- Character data shared through Owlbear Rodeo player metadata
+
+### HexSys test tools
+
+- Positive and negative token bag
+- Draw one to four tokens without replacement
+- Private draw before revealing the result
+- Shared draw history
+- Difficulty and danger controls
+- Crucial-test and test-lock controls
+
+### Narrator tools
+
+- GM-only console based on the Owlbear Rodeo player role
+- Party dashboard
+- Complication pool and complication queue
+- Misfortune token controls
+- Inflict misfortunes and record them in the timeline
+- Mark heroes in or out of the scene
+- Private GM notes
+
+### Session timeline
+
+- Automatically records tests, revealed draws, complications, and scene changes
+- Shared and GM-only notes
+- Event filtering
+- GM controls to delete or clear entries
+
+### Rules and accessibility
+
+- Italian and English interface
+- Bilingual rules reference
+- Compact and expanded layouts
+- Responsive layout for smaller screens
+- Keyboard-visible controls and reduced-motion support
+
+## Language
+
+Use the **ITA / ENG** switch in the extension header. Each player can choose a language independently.
+
+## Window modes
+
+- **Compact:** optimised for use beside the Owlbear scene
+- **Expanded:** opens the extension at a larger size for the full character sheet and rules reference
+
+## Hosting and deployment
+
+This project is deployed with GitHub Pages. Every push to the `main` branch triggers the workflow in:
+
+```text
+.github/workflows/deploy.yml
+```
+
+The workflow installs dependencies, builds the Vite project, uploads `dist`, and deploys the result to GitHub Pages.
+
+## Development
+
+Requirements:
+
+- Node.js 22 or later
+- npm
+
+Install dependencies:
 
 ```bash
 npm install
+```
+
+Run the development server:
+
+```bash
 npm run dev
 ```
 
-Open the Vite URL to preview. For local Owlbear Rodeo development, keep Vite running and add this local extension manifest URL:
-
-```text
-http://localhost:5173/manifest.json
-```
-
-The included `vite.config.ts` enables the CORS origin required by Owlbear Rodeo. If Vite selects a different port, use the port shown in the terminal.
-
-## Build and host
+Create a production build:
 
 ```bash
 npm run build
 ```
 
-Host the contents of `dist/` on any HTTPS static host. Install the hosted `manifest.json` URL in Owlbear Rodeo.
+Preview the production build:
 
-## Important MVP limitations
+```bash
+npm run preview
+```
 
-- Hero data is stored in each browser's localStorage, not shared or portable.
-- The unrevealed draw is generated and held locally. This is suitable for a trusted friends-only game, not adversarial play.
-- Shared room metadata is intentionally kept small; history is capped at 20 entries.
-- This project contains no rulebook text or official artwork.
-- The token draw currently draws one token per test. Extend the domain before adding multi-draw resolution rules.
+## Project structure
 
-## Next recommended iteration
+```text
+.github/workflows/   GitHub Pages deployment
+public/              Manifest, icon, and logo
+src/                 Extension code and styles
+index.html           Vite entry page
+vite.config.ts       Vite and GitHub Pages configuration
+```
 
-Move heroes into player or character-item metadata, add a proper SVG hex hive, allow configurable multi-token draws, and add tests for metadata migration and concurrent room updates.
+## Support and feedback
 
-## Version 0.2 branding update
+Use the repository's Issues page for bug reports, compatibility problems, and feature requests:
 
-- Editorial ivory, charcoal and muted-red visual system
-- Condensed display typography and angular layout
-- Original hexagonal icon and interface motifs
-- Higher contrast controls, clearer focus states and reduced-motion support
-- Fan-made, unofficial disclaimer and no copied rulebook artwork
+https://github.com/Dahir90/not-the-end-owlbear/issues
 
-## Version 0.3 language update
+When reporting a problem, include:
 
-- Added a persistent ITA/ENG language switch in the extension header
-- Translated navigation, hero controls, tests, validation, history and disclaimer text
-- Localised revealed-result dates for Italian and British English
-- Each player can choose a language independently; the choice is stored in that browser
+- Browser and version
+- Desktop or mobile device
+- Owlbear Rodeo room role: GM or player
+- Compact or expanded mode
+- Steps to reproduce the problem
+- Screenshot or console error, when available
 
-## Version 0.4 hive update
+## Privacy and data
 
-- Replaced trait chips with an interactive eight-cell hexagonal hero hive
-- Hero name and concept form the central hexagon
-- Empty hive positions visibly invite additional traits
-- Selecting a populated trait hexagon removes it
-- Restyled drawn tokens as original light/dark hexagonal pieces
-- Preserved the ITA/ENG switch and responsive layout
+The extension stores shared game state through Owlbear Rodeo metadata. Character images are resized and compressed in the browser before being added to a player's shared hero data. Private GM notes are intended for the narrator interface.
 
-## Version 0.5
+Do not use the extension to store sensitive personal information.
 
-- Drag and drop trait hexagons to rearrange the hive
-- Save each hero in Owlbear player metadata and display heroes for connected players
-- Add a player sheet selector; only the owner edits their own sheet
-- Draw one to four tokens without replacement
-- Present circular light/dark tokens in a cloth-bag layout
-- Keep unrevealed draws local and revealed draws in room metadata
+## Verification status
 
-## Version 0.6 supplied-sheet layout
+This extension is not currently verified by Owlbear Rodeo. Verification requires acceptance into the official extension store and successful community review against Owlbear Rodeo's verification requirements.
 
-- Rebuilt the hero sheet around the supplied three-column layout
-- Added name, what-I-risk-for, two notes areas, archetype, eighteen hive positions, four misfortunes, adrenaline and confusion
-- Added complete Italian and English labels through the existing ITA/ENG switch
-- Kept hero sheets shared through Owlbear player metadata
-- Kept draggable hive traits, owner-only editing and shared player selection
-- Updated positive/negative tokens to the black-and-white circular layout shown on the supplied sheet
+## Credits and attribution
 
-## Version 0.7 rules and window controls
+- *Not the End* and HexSys are associated with their respective creators and publishers.
+- Owlbear Rodeo is associated with its respective creators.
+- Extension implementation and companion interface: Dahir90.
 
-- Added a bilingual Rules / Regole tab based on the supplied reference image
-- Added Expand / Compact controls using the Owlbear action resize API
-- Expanded view uses a 1200 x 900 action window; compact view returns to 1100 x 760
+## Licence
 
-## Version 0.8 compact and portraits
-
-- Compact action window is now 460 x 700
-- Expanded action window remains 1200 x 900
-- Added character image upload, in-browser resize/compression, preview and removal
-- The image is stored with the player's shared hero metadata
-
-## Version 0.9 compact layout tuning
-
-- Reduced compact window to 420 x 680
-- Added a purpose-built compact layout rather than a horizontally scrolling desktop sheet
-- Stacked portrait, identity, hive, notes, misfortunes and states for narrow use
-- Scaled and centred the full hive while preserving all draggable slots
-- Made navigation and player selection sticky in compact mode
-- Reflowed tests and the rules reference for narrow screens
-
-## Version 0.10 GM console
-
-- GM-only console tab detected from the Owlbear player role
-- Test composer for difficulty, danger, crucial-test status and locking
-- Complication pool that increases from revealed negative tokens
-- Editable complication queue with spent/resolved state
-- Party dashboard with portraits, archetypes, misfortune counts, scene status and GM notes
-
-## Version 0.11 session timeline
-
-- Added a shared Session Timeline tab for all players
-- Automatically records shared tests, revealed draws, complications and scene exits/returns
-- GM can add public or private timeline notes
-- GM can filter, delete and clear timeline entries
-- Timeline retains the latest 100 events in room metadata
-
-## Version 0.12 GM misfortune controls
-
-- Added expandable misfortune controls to each hero in the GM party dashboard
-- GM can assign and remove negative-token counters on all four misfortune slots
-- GM can inflict a named misfortune, clear its assigned counters and log it to the shared timeline
-- The owner's misfortune names can be edited directly from the GM console
-- Other players' sheet text remains owner-controlled while GM token state is stored in room metadata
+No software licence has been granted yet. Until a licence is added, the source code remains publicly viewable but is not offered for reuse, modification, or redistribution.
