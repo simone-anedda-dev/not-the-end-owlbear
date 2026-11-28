@@ -24,7 +24,7 @@ A bilingual companion for playing **Not the End** in **Owlbear Rodeo**.
 - Bilingual rules reference
 - Compact and expanded layouts
 - Session timeline
-- GM test composer, party dashboard, complication pool, notes, scene status, and misfortune controls
+- Narrator test composer, party dashboard, complication pool, notes, scene status, and misfortune controls
 - NPC manager and fate thread tracker
 - Relationship web, character growth journal, session recaps, and campaign dashboard
 
@@ -33,7 +33,7 @@ A bilingual companion for playing **Not the End** in **Owlbear Rodeo**.
 1. Install the extension using the manifest link above.
 2. Enable it in an Owlbear Rodeo room.
 3. Players open the extension and complete their own hero sheets.
-4. The narrator uses the GM tab for tests, complications, misfortunes, and scene status.
+4. The narrator uses the Narrator tab for tests, complications, misfortunes, and scene status.
 
 ## Support
 

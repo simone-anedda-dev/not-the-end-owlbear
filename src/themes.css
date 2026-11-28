@@ -1,0 +1,410 @@
+:root {
+  --page: #ececea;
+  --paper: #fff;
+  --surface-muted: #eee;
+  --surface-alt: #fafafa;
+  --surface-edge: #ddd;
+  --ink: #111;
+  --muted: #666;
+  --line: #aaa;
+  --line-strong: #555;
+  --accent: #ed3026;
+  --accent-contrast: #111;
+  --red: var(--accent);
+  --header-control: #222;
+  --shadow: #999;
+  --deep: #000;
+  --bag: #a77b51;
+  --bag-border: #5b412f;
+  --notice: #fff3c9;
+  --notice-border: #c89a42;
+  --scene-marker: #d9aa43;
+}
+
+:root[data-theme="fantasy"] {
+  --page: #e7dfca;
+  --paper: #fff9e9;
+  --surface-muted: #efe6d1;
+  --surface-alt: #f8f1df;
+  --surface-edge: #ded2b7;
+  --ink: #2d281d;
+  --muted: #615744;
+  --line: #b6a887;
+  --line-strong: #51452d;
+  --accent: #745222;
+  --accent-contrast: var(--paper);
+  --header-control: #3a3021;
+  --shadow: #8d7e5d;
+  --bag: #9c7041;
+  --bag-border: #4b3724;
+  --notice: #f5e6b8;
+  --notice-border: #9b7335;
+  --scene-marker: #9b7335;
+}
+
+:root[data-theme="sci-fi"] {
+  --page: #dce5e9;
+  --paper: #f5fbfd;
+  --surface-muted: #e4eef2;
+  --surface-alt: #edf5f8;
+  --surface-edge: #cfdee4;
+  --ink: #10232c;
+  --muted: #49616d;
+  --line: #9db2bc;
+  --line-strong: #284754;
+  --accent: #006c7c;
+  --accent-contrast: var(--paper);
+  --header-control: #183541;
+  --shadow: #718b96;
+  --bag: #537783;
+  --bag-border: #29444e;
+  --notice: #e2f2f4;
+  --notice-border: #168194;
+  --scene-marker: #168194;
+}
+
+:root[data-theme="horror"] {
+  --page: #e3dcda;
+  --paper: #f7efec;
+  --surface-muted: #e9dfdc;
+  --surface-alt: #f0e7e4;
+  --surface-edge: #d5c7c4;
+  --ink: #241719;
+  --muted: #624d50;
+  --line: #b4a1a1;
+  --line-strong: #493034;
+  --accent: #721f35;
+  --accent-contrast: var(--paper);
+  --header-control: #38252a;
+  --shadow: #806b6d;
+  --bag: #685052;
+  --bag-border: #352629;
+  --notice: #f2e5df;
+  --notice-border: #8d4b52;
+  --scene-marker: #9c6a51;
+}
+
+:root[data-theme="noir"] {
+  --page: #e2e1dd;
+  --paper: #faf9f5;
+  --surface-muted: #e9e8e3;
+  --surface-alt: #f2f1ec;
+  --surface-edge: #d6d5cf;
+  --ink: #1d1d1b;
+  --muted: #565651;
+  --line: #b0b0a9;
+  --line-strong: #393936;
+  --accent: #73500e;
+  --accent-contrast: var(--paper);
+  --header-control: #30302d;
+  --shadow: #77766f;
+  --bag: #78736a;
+  --bag-border: #393834;
+  --notice: #f3ead4;
+  --notice-border: #99772e;
+  --scene-marker: #99772e;
+}
+
+:root,
+body {
+  background: var(--page);
+  color: var(--ink);
+}
+
+.header {
+  background: var(--ink);
+  color: var(--paper);
+  border-bottom-color: var(--accent);
+}
+
+.header h1,
+.header .status {
+  color: var(--paper);
+}
+
+.language-switch button,
+.expand-button {
+  background: var(--header-control);
+  color: var(--paper);
+}
+
+.language-switch .active,
+.tabs .active,
+.btn.primary,
+.misfortune-counter button:last-child {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.tabs .active,
+.btn.primary,
+.btn,
+.timeline-dot,
+.type-draw .timeline-dot {
+  border-color: var(--ink);
+}
+
+.card,
+.sheet-centre,
+.sheet-name,
+.sheet-risk,
+.sheet-notes,
+.hive-cell,
+.state-card,
+.bag-layout,
+.portrait-frame,
+.field input,
+.field textarea,
+.timeline-content,
+.gm-hero-card,
+.gm-grid > section,
+.codex-entry,
+.entry {
+  background-color: var(--paper);
+}
+
+.sheet-left,
+.sheet-right,
+.hive-cell.archetype,
+.entry,
+.drawn-row,
+.timeline-compose,
+.relationship-node,
+.complication,
+.gm-misfortune {
+  background-color: var(--surface-muted);
+}
+
+.gm-grid > section,
+.timeline-content,
+.gm-hero-card,
+.relationship-node,
+.npc-card-entry,
+.fate-entry,
+.recap-entry {
+  border-color: var(--line);
+}
+
+.header,
+.card,
+.tabs button,
+.btn,
+.sheet-name,
+.sheet-risk,
+.sheet-notes,
+.portrait-frame,
+.portrait-button,
+.timeline-content,
+.gm-grid > section,
+.gm-hero-card,
+.npc-card-entry,
+.fate-entry,
+.recap-entry {
+  border-color: var(--line);
+}
+
+.header {
+  border-bottom-color: var(--accent);
+}
+
+.tabs button,
+.btn {
+  box-shadow: 3px 3px 0 var(--shadow);
+}
+
+.compact-mode .tabs.four {
+  background: var(--page);
+}
+
+.bag {
+  background-color: var(--bag);
+  border-color: var(--bag-border);
+}
+
+.notice {
+  background: var(--notice);
+  border-color: var(--notice-border);
+}
+
+.type-scene .timeline-dot {
+  background: var(--scene-marker);
+}
+
+.token.negative {
+  background: linear-gradient(var(--muted), var(--deep));
+}
+
+.theme-control {
+  display: grid;
+  gap: 2px;
+  color: var(--paper);
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.theme-control select {
+  max-width: 128px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  padding: 5px 6px;
+  background: var(--header-control);
+  color: var(--paper);
+  font: 600 10px Inter, Arial, sans-serif;
+}
+
+.theme-current {
+  color: var(--paper);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+:root[data-theme="fantasy"] .header h1,
+:root[data-theme="fantasy"] .card h2,
+:root[data-theme="fantasy"] .card h3 {
+  font-family: Georgia, "Times New Roman", serif;
+  letter-spacing: 0.02em;
+}
+
+:root[data-theme="fantasy"] .card,
+:root[data-theme="fantasy"] .character-sheet,
+:root[data-theme="fantasy"] .hive-cell {
+  border-color: var(--line);
+  box-shadow: inset 0 0 0 1px var(--surface-edge);
+}
+
+:root[data-theme="sci-fi"] .header h1,
+:root[data-theme="sci-fi"] .card h2,
+:root[data-theme="sci-fi"] .card h3 {
+  letter-spacing: 0.1em;
+}
+
+:root[data-theme="sci-fi"] .card,
+:root[data-theme="sci-fi"] .timeline-content,
+:root[data-theme="sci-fi"] .gm-grid > section {
+  border-left: 3px solid var(--accent);
+}
+
+:root[data-theme="horror"] .header h1,
+:root[data-theme="horror"] .card h2,
+:root[data-theme="horror"] .card h3 {
+  letter-spacing: 0.06em;
+}
+
+:root[data-theme="horror"] .card,
+:root[data-theme="horror"] .timeline-content,
+:root[data-theme="horror"] .gm-grid > section {
+  border-top: 2px solid var(--line-strong);
+}
+
+:root[data-theme="noir"] .header h1,
+:root[data-theme="noir"] .card h2,
+:root[data-theme="noir"] .card h3 {
+  font-family: Georgia, "Times New Roman", serif;
+  letter-spacing: 0.04em;
+}
+
+:root[data-theme="noir"] .entry,
+:root[data-theme="noir"] .timeline-content,
+:root[data-theme="noir"] .gm-hero-card {
+  border-left: 4px solid var(--line-strong);
+}
+
+.creation-rules {
+  margin-top: 16px;
+  border: 1px solid var(--line);
+  background: var(--surface-alt);
+  padding: 10px;
+}
+
+.creation-rules > summary {
+  cursor: pointer;
+  font: 800 17px "Barlow Condensed", sans-serif;
+  text-transform: uppercase;
+}
+
+.creation-rule-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 10px 0;
+}
+
+.creation-rule {
+  display: grid;
+  gap: 5px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  padding: 8px;
+}
+
+.creation-rule label,
+.creation-rule small,
+.creation-rules-note {
+  font-size: 11px;
+}
+
+.creation-rule label {
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.creation-rule select,
+.creation-rule textarea,
+.trait-adder input,
+.trait-adder select,
+.hive-cell.archetype select {
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--line);
+  padding: 7px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.creation-rule textarea {
+  resize: vertical;
+}
+
+.trait-adder {
+  align-items: start;
+}
+
+.trait-adder select,
+.trait-adder input {
+  min-height: 38px;
+}
+
+.trait-adder .option-hint {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.hive-cell.option-invalid {
+  outline: 2px solid var(--accent);
+}
+
+.creation-warning {
+  margin: 6px 0;
+  border-left: 4px solid var(--accent);
+  background: var(--notice);
+  padding: 7px;
+  font-size: 11px;
+}
+
+.character-rule-select {
+  width: 95%;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: center;
+  font: 700 14px Inter, Arial, sans-serif;
+}
+
+@media (max-width: 700px) {
+  .creation-rule-grid {
+    grid-template-columns: 1fr;
+  }
+}

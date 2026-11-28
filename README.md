@@ -57,26 +57,26 @@ Then enable **Not the End Companion** in your room. Players joining the room can
 
 ### Narrator tools
 
-- GM-only console based on the Owlbear Rodeo player role
+- Narrator console, available to the Owlbear Rodeo GM role
 - Party dashboard
 - Complication pool and queue
 - Misfortune token controls
 - Inflict misfortunes and record them in the timeline
 - Mark heroes in or out of the scene
-- Private GM notes
+- Private narrator notes
 
 ### Session timeline
 
 - Automatically records tests, revealed draws, complications, and scene changes
-- Shared and GM-only notes
+- Shared and narrator-only notes
 - Event filtering
-- GM controls to delete or clear entries
+- Narrator controls to delete or clear entries
 
 ### Campaign Codex
 
 - Shared searchable entries
 - Characters, locations, factions, important items, and session notes
-- GM-only entries hidden from players
+- Narrator-only entries hidden from players
 - Persistent campaign-wide room storage
 
 ### Campaign planning and narrative tools
@@ -102,7 +102,13 @@ Use the **ITA / ENG** switch in the extension header. Each player can choose a l
 ## Window modes
 
 - **Compact:** designed for use beside the Owlbear Rodeo scene
-- **Expanded:** larger view for the full character sheet, rules reference, timeline, and GM console
+- **Expanded:** larger view for the full character sheet, rules reference, timeline, and Narrator console
+
+## Campaign appearance and character creation
+
+The narrator can choose a shared campaign appearance: Classic, Fantasy, Sci-fi, Horror / Dark fantasy, or Noir / Mystery. The theme changes the interface palette and decorative styling without changing the character-sheet layout.
+
+In the Narrator console, narrators can configure character creation fields (archetype, qualities, abilities, and traits) as open text, suggested options, or allowed options only. Existing character entries are preserved if a list changes; entries outside a newly restricted list are flagged for review. These restrictions guide and validate use of the extension UI; they are not server-side tamper protection.
 
 ## Privacy and data
 
@@ -118,7 +124,7 @@ Please include:
 
 - Browser and version
 - Desktop, phone, or tablet
-- Owlbear Rodeo role: GM or player
+- Owlbear Rodeo role: Narrator (GM) or player
 - Compact or expanded mode
 - Steps to reproduce the problem
 - Screenshot or console error, when available
@@ -129,7 +135,7 @@ Before requesting Owlbear Rodeo verification, testing should cover:
 
 - Chrome, Firefox, and Safari
 - Desktop, phone, and tablet layouts
-- GM and player roles
+- Narrator and player roles
 - Private browsing or cookies disabled
 - Rooms with a scene open and rooms without a scene open
 - One-player and multiplayer rooms
