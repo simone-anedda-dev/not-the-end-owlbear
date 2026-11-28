@@ -2,11 +2,17 @@
 
 ![Not the End Companion logo](public/logo-v1.png)
 
-A bilingual, browser-based companion extension for playing **Not the End** in **Owlbear Rodeo**.
+[English](#english) | [Italiano](#italiano)
 
-The extension provides shared hero sheets, a draggable HexSys-inspired hive, token draws, a bilingual rules reference, session history, and narrator tools. It is designed to run entirely inside an Owlbear Rodeo room, with no installation required for players.
+> **Unofficial fan-made project / Progetto amatoriale non ufficiale**  
+> This extension is not affiliated with or endorsed by the creators or publishers of *Not the End* or by Owlbear Rodeo. No official illustrations are included.  
+> Questa estensione non è affiliata né approvata dagli autori o editori di *Not the End* o da Owlbear Rodeo. Non include illustrazioni ufficiali.
 
-> **Unofficial fan-made project.** This extension is not affiliated with or endorsed by the creators or publishers of *Not the End* or by Owlbear Rodeo. No official illustrations are included.
+---
+
+# English
+
+A bilingual companion extension for playing **Not the End** in **Owlbear Rodeo**. It provides shared hero sheets, a draggable hexagonal hive, token draws, a rules reference, session history, and narrator tools inside the Owlbear Rodeo room.
 
 ## Install
 
@@ -16,13 +22,14 @@ Add this manifest URL as a custom extension in Owlbear Rodeo:
 https://dahir90.github.io/not-the-end-owlbear/manifest.json
 ```
 
-Then enable **Not the End Companion** in the Owlbear Rodeo room. Players joining that room can use the extension from the room's extension menu.
+Then enable **Not the End Companion** in your room. Players joining the room can access it from the room's extension menu without installing anything locally.
 
-## Live extension
+## Links
 
-- Extension: https://dahir90.github.io/not-the-end-owlbear/
-- Manifest: https://dahir90.github.io/not-the-end-owlbear/manifest.json
-- Source: https://github.com/Dahir90/not-the-end-owlbear
+- [Open the live extension](https://dahir90.github.io/not-the-end-owlbear/)
+- [View the extension manifest](https://dahir90.github.io/not-the-end-owlbear/manifest.json)
+- [View the source repository](https://github.com/Dahir90/not-the-end-owlbear)
+- [Report a bug or request a feature](https://github.com/Dahir90/not-the-end-owlbear/issues)
 
 ## Features
 
@@ -30,20 +37,19 @@ Then enable **Not the End Companion** in the Owlbear Rodeo room. Players joining
 
 - Hero name and character image
 - “What I risk for” field
-- Notes areas
-- Archetype
+- Notes and archetype
 - Draggable hexagonal hive
 - Editable qualities, abilities, and traits
 - Four misfortune slots
 - Adrenaline and Confusion states
-- Read-only viewing of other connected players' sheets
+- Read-only viewing of connected players' sheets
 - Character data shared through Owlbear Rodeo player metadata
 
 ### HexSys test tools
 
 - Positive and negative token bag
 - Draw one to four tokens without replacement
-- Private draw before revealing the result
+- Private draw before revealing a result
 - Shared draw history
 - Difficulty and danger controls
 - Crucial-test and test-lock controls
@@ -52,7 +58,7 @@ Then enable **Not the End Companion** in the Owlbear Rodeo room. Players joining
 
 - GM-only console based on the Owlbear Rodeo player role
 - Party dashboard
-- Complication pool and complication queue
+- Complication pool and queue
 - Misfortune token controls
 - Inflict misfortunes and record them in the timeline
 - Mark heroes in or out of the scene
@@ -65,13 +71,13 @@ Then enable **Not the End Companion** in the Owlbear Rodeo room. Players joining
 - Event filtering
 - GM controls to delete or clear entries
 
-### Rules and accessibility
+### Rules and interface
 
-- Italian and English interface
+- English and Italian interface
 - Bilingual rules reference
 - Compact and expanded layouts
 - Responsive layout for smaller screens
-- Keyboard-visible controls and reduced-motion support
+- Visible keyboard focus and reduced-motion support
 
 ## Language
 
@@ -79,18 +85,42 @@ Use the **ITA / ENG** switch in the extension header. Each player can choose a l
 
 ## Window modes
 
-- **Compact:** optimised for use beside the Owlbear scene
-- **Expanded:** opens the extension at a larger size for the full character sheet and rules reference
+- **Compact:** designed for use beside the Owlbear Rodeo scene
+- **Expanded:** larger view for the full character sheet, rules reference, timeline, and GM console
 
-## Hosting and deployment
+## Privacy and data
 
-This project is deployed with GitHub Pages. Every push to the `main` branch triggers the workflow in:
+The extension stores shared game state through Owlbear Rodeo metadata. Character images are resized and compressed in the browser before being added to a player's shared hero data.
 
-```text
-.github/workflows/deploy.yml
-```
+Do not use the extension to store sensitive personal information.
 
-The workflow installs dependencies, builds the Vite project, uploads `dist`, and deploys the result to GitHub Pages.
+## Support
+
+Use [GitHub Issues](https://github.com/Dahir90/not-the-end-owlbear/issues) for bug reports, compatibility problems, and feature requests.
+
+Please include:
+
+- Browser and version
+- Desktop, phone, or tablet
+- Owlbear Rodeo role: GM or player
+- Compact or expanded mode
+- Steps to reproduce the problem
+- Screenshot or console error, when available
+
+## Browser and device testing
+
+Before requesting Owlbear Rodeo verification, testing should cover:
+
+- Chrome, Firefox, and Safari
+- Desktop, phone, and tablet layouts
+- GM and player roles
+- Private browsing or cookies disabled
+- Rooms with a scene open and rooms without a scene open
+- One-player and multiplayer rooms
+
+## Verification status
+
+This extension is not currently verified by Owlbear Rodeo. Verification requires acceptance into the official extension store, community review, and successful completion of Owlbear Rodeo's verification requirements.
 
 ## Development
 
@@ -99,29 +129,16 @@ Requirements:
 - Node.js 22 or later
 - npm
 
-Install dependencies:
-
 ```bash
 npm install
-```
-
-Run the development server:
-
-```bash
 npm run dev
-```
-
-Create a production build:
-
-```bash
 npm run build
-```
-
-Preview the production build:
-
-```bash
 npm run preview
 ```
+
+## Deployment
+
+The extension is deployed with GitHub Pages. Every push to `main` triggers `.github/workflows/deploy.yml`, which builds the Vite project and deploys `dist`.
 
 ## Project structure
 
@@ -133,37 +150,164 @@ index.html           Vite entry page
 vite.config.ts       Vite and GitHub Pages configuration
 ```
 
-## Support and feedback
-
-Use the repository's Issues page for bug reports, compatibility problems, and feature requests:
-
-https://github.com/Dahir90/not-the-end-owlbear/issues
-
-When reporting a problem, include:
-
-- Browser and version
-- Desktop or mobile device
-- Owlbear Rodeo room role: GM or player
-- Compact or expanded mode
-- Steps to reproduce the problem
-- Screenshot or console error, when available
-
-## Privacy and data
-
-The extension stores shared game state through Owlbear Rodeo metadata. Character images are resized and compressed in the browser before being added to a player's shared hero data. Private GM notes are intended for the narrator interface.
-
-Do not use the extension to store sensitive personal information.
-
-## Verification status
-
-This extension is not currently verified by Owlbear Rodeo. Verification requires acceptance into the official extension store and successful community review against Owlbear Rodeo's verification requirements.
-
 ## Credits and attribution
 
-- *Not the End* and HexSys are associated with their respective creators and publishers.
-- Owlbear Rodeo is associated with its respective creators.
+- *Not the End* and HexSys belong to their respective creators and publishers.
+- Owlbear Rodeo belongs to its respective creators.
 - Extension implementation and companion interface: Dahir90.
 
 ## Licence
 
-No software licence has been granted yet. Until a licence is added, the source code remains publicly viewable but is not offered for reuse, modification, or redistribution.
+No software licence has been granted yet. Until a licence is added, the source code is publicly viewable but is not offered for reuse, modification, or redistribution.
+
+---
+
+# Italiano
+
+Un'estensione bilingue per giocare a **Not the End** in **Owlbear Rodeo**. Include schede eroe condivise, un alveare esagonale trascinabile, estrazione dei token, riassunto delle regole, cronologia della sessione e strumenti per il narratore direttamente nella stanza di Owlbear Rodeo.
+
+## Installazione
+
+Aggiungi questo indirizzo manifest come estensione personalizzata in Owlbear Rodeo:
+
+```text
+https://dahir90.github.io/not-the-end-owlbear/manifest.json
+```
+
+Attiva quindi **Not the End Companion** nella stanza. I giocatori che entrano nella stanza possono aprirla dal menu delle estensioni senza installare nulla sul proprio dispositivo.
+
+## Collegamenti
+
+- [Apri l'estensione](https://dahir90.github.io/not-the-end-owlbear/)
+- [Visualizza il manifest](https://dahir90.github.io/not-the-end-owlbear/manifest.json)
+- [Visualizza il repository](https://github.com/Dahir90/not-the-end-owlbear)
+- [Segnala un problema o proponi una funzione](https://github.com/Dahir90/not-the-end-owlbear/issues)
+
+## Funzioni
+
+### Schede eroe condivise
+
+- Nome e immagine del personaggio
+- Campo “Per cosa rischio”
+- Appunti e archetipo
+- Alveare esagonale trascinabile
+- Qualità, abilità e tratti modificabili
+- Quattro spazi per le sventure
+- Stati Adrenalina e Confusione
+- Visualizzazione in sola lettura delle schede dei giocatori connessi
+- Dati del personaggio condivisi tramite i metadati giocatore di Owlbear Rodeo
+
+### Strumenti per le prove HexSys
+
+- Sacchetto con token positivi e negativi
+- Estrazione da uno a quattro token senza reinserimento
+- Estrazione privata prima di rivelare il risultato
+- Cronologia condivisa delle estrazioni
+- Controlli di difficoltà e pericolo
+- Controlli per prova cruciale e blocco della prova
+
+### Strumenti del narratore
+
+- Console riservata al GM in base al ruolo Owlbear Rodeo
+- Panoramica del gruppo
+- Riserva e coda delle complicazioni
+- Controlli dei token sulle sventure
+- Possibilità di infliggere sventure e registrarle nella cronologia
+- Stato dentro o fuori scena
+- Note private del narratore
+
+### Cronologia della sessione
+
+- Registra automaticamente prove, estrazioni rivelate, complicazioni e cambi di scena
+- Note condivise o riservate al GM
+- Filtri degli eventi
+- Controlli GM per eliminare eventi o svuotare la cronologia
+
+### Regole e interfaccia
+
+- Interfaccia italiana e inglese
+- Riassunto bilingue delle regole
+- Modalità compatta ed espansa
+- Layout adattivo per schermi più piccoli
+- Focus da tastiera visibile e supporto alla riduzione delle animazioni
+
+## Lingua
+
+Usa il selettore **ITA / ENG** nell'intestazione. Ogni giocatore può scegliere la lingua in modo indipendente.
+
+## Modalità della finestra
+
+- **Compatta:** pensata per l'uso accanto alla scena di Owlbear Rodeo
+- **Espansa:** vista più ampia per scheda, regole, cronologia e console del narratore
+
+## Privacy e dati
+
+L'estensione salva lo stato di gioco condiviso nei metadati di Owlbear Rodeo. Le immagini dei personaggi vengono ridimensionate e compresse nel browser prima di essere aggiunte ai dati condivisi del giocatore.
+
+Non utilizzare l'estensione per memorizzare informazioni personali sensibili.
+
+## Assistenza
+
+Usa [GitHub Issues](https://github.com/Dahir90/not-the-end-owlbear/issues) per segnalare bug, problemi di compatibilità o proporre nuove funzioni.
+
+Includi:
+
+- Browser e versione
+- Computer, telefono o tablet
+- Ruolo nella stanza: GM o giocatore
+- Modalità compatta o espansa
+- Passaggi per riprodurre il problema
+- Screenshot o errore della console, se disponibile
+
+## Test di browser e dispositivi
+
+Prima di richiedere la verifica di Owlbear Rodeo, i test dovrebbero includere:
+
+- Chrome, Firefox e Safari
+- Computer, telefono e tablet
+- Ruoli GM e giocatore
+- Navigazione privata o cookie disabilitati
+- Stanze con e senza una scena aperta
+- Stanze con un giocatore e con più giocatori
+
+## Stato della verifica
+
+L'estensione non è attualmente verificata da Owlbear Rodeo. La verifica richiede l'accettazione nello store ufficiale, la revisione della community e il superamento dei requisiti di verifica di Owlbear Rodeo.
+
+## Sviluppo
+
+Requisiti:
+
+- Node.js 22 o successivo
+- npm
+
+```bash
+npm install
+npm run dev
+npm run build
+npm run preview
+```
+
+## Pubblicazione
+
+L'estensione è pubblicata con GitHub Pages. Ogni aggiornamento del ramo `main` avvia `.github/workflows/deploy.yml`, che compila il progetto Vite e pubblica `dist`.
+
+## Struttura del progetto
+
+```text
+.github/workflows/   Pubblicazione su GitHub Pages
+public/              Manifest, icona e logo
+src/                 Codice e stili dell'estensione
+index.html           Pagina iniziale Vite
+vite.config.ts       Configurazione Vite e GitHub Pages
+```
+
+## Crediti e attribuzione
+
+- *Not the End* e HexSys appartengono ai rispettivi autori ed editori.
+- Owlbear Rodeo appartiene ai rispettivi autori.
+- Implementazione dell'estensione e interfaccia companion: Dahir90.
+
+## Licenza
+
+Non è ancora stata concessa una licenza software. Finché non verrà aggiunta una licenza, il codice sorgente sarà visibile pubblicamente ma non sarà offerto per il riutilizzo, la modifica o la ridistribuzione.
