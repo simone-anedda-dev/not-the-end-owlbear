@@ -1,12 +1,12 @@
 {
   "name": "Not the End Companion",
-  "version": "0.12.2",
+  "version": "0.12.3",
   "manifest_version": 1,
   "description": "An unofficial HexSys-inspired hero and token-bag companion.",
-  "icon": "https://dahir90.github.io/not-the-end-owlbear/logo-v1.png",
+  "icon": "https://dahir90.github.io/not-the-end-owlbear/icon.svg",
   "action": {
     "title": "Not the End",
-    "icon": "https://dahir90.github.io/not-the-end-owlbear/logo-v1.png",
+    "icon": "https://dahir90.github.io/not-the-end-owlbear/icon.svg",
     "popover": "https://dahir90.github.io/not-the-end-owlbear/",
     "height": 680,
     "width": 420
