@@ -19,17 +19,17 @@ A bilingual companion extension for playing **Not the End** in **Owlbear Rodeo**
 Add this manifest URL as a custom extension in Owlbear Rodeo:
 
 ```text
-https://dahir90.github.io/not-the-end-owlbear/manifest.json
+https://simone-anedda-dev.github.io/not-the-end-owlbear/manifest.json
 ```
 
-Then enable **Not the End Companion** in your room. Players joining the room can access it from the room's extension menu without installing anything locally.
+Then enable **Not the End Companion** in your room. Players joining the room can access it from the room's extension menu without installing anything locally. If you previously installed it from the old manifest URL, update or reinstall the extension using this URL.
 
 ## Links
 
-- [Open the live extension](https://dahir90.github.io/not-the-end-owlbear/)
-- [View the extension manifest](https://dahir90.github.io/not-the-end-owlbear/manifest.json)
-- [View the source repository](https://github.com/Dahir90/not-the-end-owlbear)
-- [Report a bug or request a feature](https://github.com/Dahir90/not-the-end-owlbear/issues)
+- [Open the live extension](https://simone-anedda-dev.github.io/not-the-end-owlbear/)
+- [View the extension manifest](https://simone-anedda-dev.github.io/not-the-end-owlbear/manifest.json)
+- [View the source repository](https://github.com/simone-anedda-dev/not-the-end-owlbear)
+- [Report a bug or request a feature](https://github.com/simone-anedda-dev/not-the-end-owlbear/issues)
 
 ## Features
 
@@ -96,7 +96,7 @@ Do not use the extension to store sensitive personal information.
 
 ## Support
 
-Use [GitHub Issues](https://github.com/Dahir90/not-the-end-owlbear/issues) for bug reports, compatibility problems, and feature requests.
+Use [GitHub Issues](https://github.com/simone-anedda-dev/not-the-end-owlbear/issues) for bug reports, compatibility problems, and feature requests.
 
 Please include:
 
@@ -171,17 +171,17 @@ Un'estensione bilingue per giocare a **Not the End** in **Owlbear Rodeo**. Inclu
 Aggiungi questo indirizzo manifest come estensione personalizzata in Owlbear Rodeo:
 
 ```text
-https://dahir90.github.io/not-the-end-owlbear/manifest.json
+https://simone-anedda-dev.github.io/not-the-end-owlbear/manifest.json
 ```
 
-Attiva quindi **Not the End Companion** nella stanza. I giocatori che entrano nella stanza possono aprirla dal menu delle estensioni senza installare nulla sul proprio dispositivo.
+Attiva quindi **Not the End Companion** nella stanza. I giocatori che entrano nella stanza possono aprirla dal menu delle estensioni senza installare nulla sul proprio dispositivo. Se l'avevi installata usando il vecchio URL del manifest, aggiorna o reinstalla l'estensione usando questo URL.
 
 ## Collegamenti
 
-- [Apri l'estensione](https://dahir90.github.io/not-the-end-owlbear/)
-- [Visualizza il manifest](https://dahir90.github.io/not-the-end-owlbear/manifest.json)
-- [Visualizza il repository](https://github.com/Dahir90/not-the-end-owlbear)
-- [Segnala un problema o proponi una funzione](https://github.com/Dahir90/not-the-end-owlbear/issues)
+- [Apri l'estensione](https://simone-anedda-dev.github.io/not-the-end-owlbear/)
+- [Visualizza il manifest](https://simone-anedda-dev.github.io/not-the-end-owlbear/manifest.json)
+- [Visualizza il repository](https://github.com/simone-anedda-dev/not-the-end-owlbear)
+- [Segnala un problema o proponi una funzione](https://github.com/simone-anedda-dev/not-the-end-owlbear/issues)
 
 ## Funzioni
 
@@ -248,7 +248,7 @@ Non utilizzare l'estensione per memorizzare informazioni personali sensibili.
 
 ## Assistenza
 
-Usa [GitHub Issues](https://github.com/Dahir90/not-the-end-owlbear/issues) per segnalare bug, problemi di compatibilità o proporre nuove funzioni.
+Usa [GitHub Issues](https://github.com/simone-anedda-dev/not-the-end-owlbear/issues) per segnalare bug, problemi di compatibilità o proporre nuove funzioni.
 
 Includi:
 

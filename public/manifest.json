@@ -4,12 +4,12 @@
   "manifest_version": 1,
   "description": "Bilingual hero sheets, HexSys tests, rules, timeline, and narrator tools.",
   "author": "Dahir90",
-  "homepage_url": "https://github.com/Dahir90/not-the-end-owlbear",
-  "icon": "https://dahir90.github.io/not-the-end-owlbear/icon.svg",
+  "homepage_url": "https://github.com/simone-anedda-dev/not-the-end-owlbear",
+  "icon": "https://simone-anedda-dev.github.io/not-the-end-owlbear/icon.svg",
   "action": {
     "title": "Not the End",
-    "icon": "https://dahir90.github.io/not-the-end-owlbear/icon.svg",
-    "popover": "https://dahir90.github.io/not-the-end-owlbear/",
+    "icon": "https://simone-anedda-dev.github.io/not-the-end-owlbear/icon.svg",
+    "popover": "https://simone-anedda-dev.github.io/not-the-end-owlbear/",
     "height": 680,
     "width": 420
   }

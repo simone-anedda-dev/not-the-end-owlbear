@@ -2,12 +2,12 @@
 title: Not the End Companion
 description: Bilingual shared hero sheets, HexSys tests, rules reference, timeline, and narrator tools for Not the End.
 author: Dahir90
-image: https://dahir90.github.io/not-the-end-owlbear/logo-v1.png
-icon: https://dahir90.github.io/not-the-end-owlbear/icon.svg
+image: https://simone-anedda-dev.github.io/not-the-end-owlbear/logo-v1.png
+icon: https://simone-anedda-dev.github.io/not-the-end-owlbear/icon.svg
 tags:
   - other
-manifest: https://dahir90.github.io/not-the-end-owlbear/manifest.json
-learn-more: https://github.com/Dahir90/not-the-end-owlbear
+manifest: https://simone-anedda-dev.github.io/not-the-end-owlbear/manifest.json
+learn-more: https://github.com/simone-anedda-dev/not-the-end-owlbear
 ---
 
 # Not the End Companion
@@ -37,7 +37,7 @@ A bilingual companion for playing **Not the End** in **Owlbear Rodeo**.
 
 Report issues and request features at:
 
-https://github.com/Dahir90/not-the-end-owlbear/issues
+https://github.com/simone-anedda-dev/not-the-end-owlbear/issues
 
 ## Important notice
 
