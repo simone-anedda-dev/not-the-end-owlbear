@@ -3,10 +3,10 @@
   "version": "0.12.0",
   "manifest_version": 1,
   "description": "An unofficial HexSys-inspired hero and token-bag companion.",
-  "icon": "./icon.svg",
+  "icon": "./logo.png",
   "action": {
     "title": "Not the End",
-    "icon": "./icon.svg",
+    "icon": "./logo.png",
     "popover": "./",
     "height": 680,
     "width": 420
