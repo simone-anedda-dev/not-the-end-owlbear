@@ -25,6 +25,8 @@ A bilingual companion for playing **Not the End** in **Owlbear Rodeo**.
 - Compact and expanded layouts
 - Session timeline
 - GM test composer, party dashboard, complication pool, notes, scene status, and misfortune controls
+- NPC manager and fate thread tracker
+- Relationship web, character growth journal, session recaps, and campaign dashboard
 
 ## Getting started
 

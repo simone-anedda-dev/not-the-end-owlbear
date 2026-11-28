@@ -44,6 +44,7 @@ Then enable **Not the End Companion** in your room. Players joining the room can
 - Adrenaline and Confusion states
 - Read-only viewing of connected players' sheets
 - Character data shared through Owlbear Rodeo player metadata
+- Character growth journal
 
 ### HexSys test tools
 
@@ -77,6 +78,13 @@ Then enable **Not the End Companion** in your room. Players joining the room can
 - Characters, locations, factions, important items, and session notes
 - GM-only entries hidden from players
 - Persistent campaign-wide room storage
+
+### Campaign planning and narrative tools
+
+- NPC manager and fate thread tracker
+- Relationship web
+- Structured session recaps
+- Campaign dashboard with active scene, session number, recent events, NPCs, and active fate threads
 
 ### Rules and interface
 
