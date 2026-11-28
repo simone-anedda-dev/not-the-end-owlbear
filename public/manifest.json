@@ -1,8 +1,8 @@
 {
   "name": "Not the End Companion",
-  "version": "0.12.4",
+  "version": "0.13.0",
   "manifest_version": 1,
-  "description": "Bilingual hero sheets, HexSys tests, rules, timeline, and narrator tools.",
+  "description": "Bilingual hero sheets, HexSys tests, campaign codex, rules, timeline, and narrator tools.",
   "author": "Dahir90",
   "homepage_url": "https://github.com/simone-anedda-dev/not-the-end-owlbear",
   "icon": "https://simone-anedda-dev.github.io/not-the-end-owlbear/icon.svg",

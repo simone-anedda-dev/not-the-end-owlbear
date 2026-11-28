@@ -71,6 +71,13 @@ Then enable **Not the End Companion** in your room. Players joining the room can
 - Event filtering
 - GM controls to delete or clear entries
 
+### Campaign Codex
+
+- Shared searchable entries
+- Characters, locations, factions, important items, and session notes
+- GM-only entries hidden from players
+- Persistent campaign-wide room storage
+
 ### Rules and interface
 
 - English and Italian interface
@@ -222,6 +229,13 @@ Attiva quindi **Not the End Companion** nella stanza. I giocatori che entrano ne
 - Note condivise o riservate al GM
 - Filtri degli eventi
 - Controlli GM per eliminare eventi o svuotare la cronologia
+
+### Codex della campagna
+
+- Voci condivise e ricercabili
+- Personaggi, luoghi, fazioni, oggetti importanti e note di sessione
+- Voci riservate al narratore nascoste ai giocatori
+- Memorizzazione persistente condivisa nella stanza
 
 ### Regole e interfaccia
 
