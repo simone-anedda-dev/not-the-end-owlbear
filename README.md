@@ -88,6 +88,7 @@ Then enable **Not the End Companion** in your room. Players joining the room can
 
 ### Rules and interface
 
+- Built-in Help tab with installation and first-session guidance
 - English and Italian interface
 - Bilingual rules reference
 - Compact and expanded layouts
@@ -247,6 +248,7 @@ Attiva quindi **Not the End Companion** nella stanza. I giocatori che entrano ne
 
 ### Regole e interfaccia
 
+- Scheda Aiuto con installazione e guida alla prima sessione
 - Interfaccia italiana e inglese
 - Riassunto bilingue delle regole
 - Modalità compatta ed espansa

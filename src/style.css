@@ -52,3 +52,19 @@
 .campaign-dashboard{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:10px 0}.campaign-dashboard>div{border:1px solid #aaa;background:#fafafa;padding:8px}.campaign-dashboard b{display:block;font-size:9px;text-transform:uppercase;color:#666}.campaign-dashboard input{width:100%;margin-top:4px;padding:6px;border:1px solid #777}.campaign-dashboard span{display:block;font:800 22px "Barlow Condensed",sans-serif;margin-top:3px}
 .compact-mode .tabs.codex-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}.compact-mode .npc-compose,.compact-mode .fate-compose,.compact-mode .relation-compose{grid-template-columns:1fr}.compact-mode .npc-compose textarea,.compact-mode .fate-compose textarea,.compact-mode .npc-compose .btn,.compact-mode .fate-compose .btn,.compact-mode .relation-compose .btn{grid-column:auto}.compact-mode .campaign-dashboard{grid-template-columns:1fr 1fr}.compact-mode .relationship-node div{grid-template-columns:1fr}
 @media(max-width:700px){.npc-compose,.fate-compose,.relation-compose{grid-template-columns:1fr}.npc-compose textarea,.fate-compose textarea,.npc-compose .btn,.fate-compose .btn,.relation-compose .btn{grid-column:auto}.campaign-dashboard{grid-template-columns:1fr 1fr}.tabs.codex-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Help and extension setup */
+.tabs.codex-tabs{grid-template-columns:repeat(auto-fit,minmax(88px,1fr))}
+.help-card>h2{margin:4px 0 16px;text-align:center}
+.help-install{display:grid;grid-template-columns:1fr auto;gap:8px;padding:12px;background:#eee;border-left:5px solid var(--red);margin-bottom:12px}
+.help-install h3,.help-install ol{grid-column:1/-1}
+.help-install ol{margin:0 0 4px;padding-left:22px}
+.help-manifest{align-self:center;overflow:hidden;text-overflow:ellipsis;background:#fff;border:1px solid #aaa;padding:9px;font-size:11px}
+.help-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.help-grid article{border:1px solid #aaa;border-top:4px solid #111;padding:12px;background:#fafafa}
+.help-grid h3{margin:0 0 8px;font:800 20px "Barlow Condensed",sans-serif;text-transform:uppercase}
+.help-grid p,.help-grid li{font-size:13px;line-height:1.42}
+.help-grid ol{margin:0;padding-left:22px}
+.compact-mode .help-install{grid-template-columns:1fr}
+.compact-mode .help-manifest{white-space:normal;overflow-wrap:anywhere}
+.compact-mode .help-grid{grid-template-columns:1fr}
