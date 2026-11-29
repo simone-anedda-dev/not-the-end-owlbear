@@ -507,3 +507,41 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* Narrator / Player view switch, shown to the Owlbear GM only */
+.view-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0 0 8px;
+  color: var(--muted);
+  font: 700 10px Inter, Arial, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.view-switch {
+  display: flex;
+}
+
+.view-switch button {
+  border: 1px solid var(--line);
+  background: var(--surface-alt);
+  color: var(--ink);
+  padding: 5px 10px;
+  font: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.view-switch button.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.privacy-notice {
+  margin: 0 0 10px;
+  font-size: 11px;
+}

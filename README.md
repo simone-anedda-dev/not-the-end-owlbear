@@ -58,17 +58,18 @@ Then enable **Not the End Companion** in your room. Players joining the room can
 ### Narrator tools
 
 - Narrator console, available to the Owlbear Rodeo GM role
+- Narrator / Player view switch, so the GM can check what players see
 - Party dashboard
 - Complication pool and queue
 - Misfortune token controls
 - Inflict misfortunes and record them in the timeline
 - Mark heroes in or out of the scene
-- Private narrator notes
+- Narrator notes on each hero (hidden from players' view; see [Privacy and data](#privacy-and-data))
 
 ### Session timeline
 
 - Automatically records tests, revealed draws, complications, and scene changes
-- Shared and narrator-only notes
+- Shared notes and notes hidden from players
 - Event filtering
 - Narrator controls to delete or clear entries
 
@@ -76,7 +77,7 @@ Then enable **Not the End Companion** in your room. Players joining the room can
 
 - Shared searchable entries
 - Characters, locations, factions, important items, and session notes
-- Narrator-only entries hidden from players
+- Entries can be hidden from players' view
 - Persistent campaign-wide room storage
 
 ### Campaign planning and narrative tools
@@ -112,7 +113,9 @@ In the Narrator console, narrators can configure character creation fields (arch
 
 ## Privacy and data
 
-The extension stores shared game state through Owlbear Rodeo metadata. Character images are resized and compressed in the browser before being added to a player's shared hero data.
+The extension stores hero sheets in Owlbear Rodeo player metadata and all other game state in room metadata. Everyone in the room receives both. Character images are resized and compressed in the browser before being added to a player's shared hero data.
+
+Entries hidden from players (narrator notes, NPC secrets, hidden timeline notes, and hidden codex or relationship entries) are left out of the players' view only. They are not encrypted, and anyone in the room can read them with browser developer tools. Don't use them for real secrets.
 
 Do not use the extension to store sensitive personal information.
 
@@ -242,17 +245,18 @@ Attiva quindi **Not the End Companion** nella stanza. I giocatori che entrano ne
 ### Strumenti del narratore
 
 - Console riservata al GM in base al ruolo Owlbear Rodeo
+- Selettore di vista Narratore / Giocatore, per controllare ciò che vedono i giocatori
 - Panoramica del gruppo
 - Riserva e coda delle complicazioni
 - Controlli dei token sulle sventure
 - Possibilità di infliggere sventure e registrarle nella cronologia
 - Stato dentro o fuori scena
-- Note private del narratore
+- Note del narratore su ogni eroe (nascoste alla vista dei giocatori; vedi [Privacy e dati](#privacy-e-dati))
 
 ### Cronologia della sessione
 
 - Registra automaticamente prove, estrazioni rivelate, complicazioni e cambi di scena
-- Note condivise o riservate al GM
+- Note condivise o nascoste ai giocatori
 - Filtri degli eventi
 - Controlli GM per eliminare eventi o svuotare la cronologia
 
@@ -260,7 +264,7 @@ Attiva quindi **Not the End Companion** nella stanza. I giocatori che entrano ne
 
 - Voci condivise e ricercabili
 - Personaggi, luoghi, fazioni, oggetti importanti e note di sessione
-- Voci riservate al narratore nascoste ai giocatori
+- Voci che si possono nascondere alla vista dei giocatori
 - Memorizzazione persistente condivisa nella stanza
 
 ### Regole e interfaccia
@@ -283,7 +287,9 @@ Usa il selettore **ITA / ENG** nell'intestazione. Ogni giocatore può scegliere 
 
 ## Privacy e dati
 
-L'estensione salva lo stato di gioco condiviso nei metadati di Owlbear Rodeo. Le immagini dei personaggi vengono ridimensionate e compresse nel browser prima di essere aggiunte ai dati condivisi del giocatore.
+L'estensione salva le schede eroe nei metadati giocatore di Owlbear Rodeo e tutto il resto dello stato di gioco nei metadati della stanza. Chiunque nella stanza riceve entrambi. Le immagini dei personaggi vengono ridimensionate e compresse nel browser prima di essere aggiunte ai dati condivisi del giocatore.
+
+Le voci nascoste ai giocatori (note del narratore, segreti dei PNG, note della cronologia e voci del codex o delle relazioni nascoste) sono escluse solo dalla vista dei giocatori. Non sono cifrate e chiunque nella stanza può leggerle con gli strumenti per sviluppatori del browser: non usarle per segreti veri.
 
 Non utilizzare l'estensione per memorizzare informazioni personali sensibili.
 

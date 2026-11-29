@@ -25,6 +25,7 @@ A bilingual companion for playing **Not the End** in **Owlbear Rodeo**.
 - Compact and expanded layouts
 - Session timeline
 - Narrator test composer, party dashboard, complication pool, notes, scene status, and misfortune controls
+- Narrator / Player view switch for the GM
 - NPC manager and fate thread tracker
 - Relationship web, character growth journal, session recaps, and campaign dashboard
 
@@ -42,6 +43,8 @@ Report issues and request features at:
 https://github.com/simone-anedda-dev/not-the-end-owlbear/issues
 
 ## Important notice
+
+Game data is stored in Owlbear Rodeo room and player metadata, which everyone in the room receives. Narrator notes and entries hidden from players are left out of the players' view but are not encrypted, so don't use them for real secrets.
 
 This is an unofficial, non-commercial, fan-made project. It is not affiliated with, sponsored by, or endorsed by Claudio Pustorino, Fumble srls, Mana Project Studio, or Owlbear Rodeo. No official illustrations are included.
 
