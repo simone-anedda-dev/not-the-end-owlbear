@@ -15,7 +15,7 @@ import { rulesView } from "./content";
 import { helpView } from "./help";
 import { firstFreeSlot, hiveLinks, moveTrait, SLOTS, type SlotKind } from "./hive";
 import { campaignText, fill, messages, ui, type Language } from "./i18n";
-import { clip, LIMITS } from "./limits";
+import { clip, clipLines, LIMITS } from "./limits";
 import { fitRoomState, metadataBytes, ROOM_METADATA_LIMIT } from "./roomStore";
 import { ZERO_DATE } from "./sanitize";
 import {
@@ -40,6 +40,7 @@ import {
   clearDrafts,
   confirmByRepeat,
   forgetDraft,
+  forgetDraftsWithPrefix,
   installDraftTracking,
   labelFromPlaceholders,
   notify,
@@ -94,6 +95,15 @@ let editingTrait: string | null = null;
 let pendingHeroImport: Hero | null = null;
 let privateDraw: Draw | null = readPrivateDraw();
 
+/** Lists whose entries can be edited in place. Growth lives on the hero; the rest are room state. */
+const EDIT_KINDS = ["recap", "codex", "npc", "fate", "relation", "timeline", "complication", "growth"] as const;
+type EditKind = (typeof EDIT_KINDS)[number];
+/** The one entry currently shown as an edit form. */
+let editingItem: { kind: EditKind; id: string } | null = null;
+const isEditing = (kind: EditKind, id: string) => editingItem?.kind === kind && editingItem.id === id;
+/** Edit-form fields all have ids starting with this, so their drafts can be dropped together. */
+const EDIT_DRAFT_PREFIX = "#edit-";
+
 // ---- Small helpers ------------------------------------------------------------
 
 const t = () => ui[language];
@@ -140,6 +150,45 @@ function playerName(id: string, index: number): string {
   const player = party.find((p) => p.id === id);
   return heroOf(id).name || player?.name || `${t().hero} ${index + 1}`;
 }
+
+// ---- In-place editing ---------------------------------------------------------
+
+type EditField =
+  | { key: string; label: string; type: "text" | "textarea"; value: string; max: number }
+  | { key: string; label: string; type: "select"; value: string; options: ReadonlyArray<readonly [string, string]> }
+  | { key: string; label: string; type: "checkbox"; value: boolean }
+  | { key: string; label: string; type: "range"; value: number; min: number; max: number };
+
+/** An edit form for one entry. Field ids are `edit-<key>`; only one form is open at a time. */
+function editorForm(kind: EditKind, id: string, fields: EditField[]): string {
+  const body = fields
+    .map((f) => {
+      const fid = `edit-${f.key}`;
+      switch (f.type) {
+        case "text":
+          return `<label class="edit-field"><span>${f.label}</span><input id="${fid}" maxlength="${f.max}" value="${esc(f.value)}"></label>`;
+        case "textarea":
+          return `<label class="edit-field"><span>${f.label}</span><textarea id="${fid}" maxlength="${f.max}">${esc(f.value)}</textarea></label>`;
+        case "select":
+          return `<label class="edit-field"><span>${f.label}</span><select id="${fid}">${f.options.map(([v, label]) => `<option value="${esc(v)}" ${v === f.value ? "selected" : ""}>${esc(label)}</option>`).join("")}</select></label>`;
+        case "checkbox":
+          return `<label class="edit-check"><input id="${fid}" type="checkbox" ${f.value ? "checked" : ""}> ${f.label}</label>`;
+        case "range":
+          return `<label class="edit-field"><span>${f.label}</span><input id="${fid}" type="range" min="${f.min}" max="${f.max}" value="${f.value}"></label>`;
+      }
+    })
+    .join("");
+  const c = t();
+  return `<div class="item-editor" data-draft-scope="edit" data-edit-form="${kind}:${id}">${body}<div class="row edit-actions"><button type="button" class="btn primary" data-save-edit="${kind}:${id}">${c.save}</button><button type="button" class="btn" data-cancel-edit>${c.cancel}</button></div></div>`;
+}
+
+/** Edit and delete buttons for one entry. `deleteAttr` is the existing data attribute its delete handler listens on. */
+function entryActions(kind: EditKind, id: string, name: string, deleteAttr: string): string {
+  const label = esc(name);
+  return `<div class="entry-actions"><button type="button" class="entry-action" data-edit-item="${kind}:${id}" title="${m().edit}" aria-label="${m().edit}: ${label}">✎</button><button type="button" class="entry-action" ${deleteAttr}="${id}" title="${m().delete}" aria-label="${m().delete}: ${label}">×</button></div>`;
+}
+
+const linesValue = (lines: string[]) => lines.join("\n");
 
 // ---- Persistence --------------------------------------------------------------
 
@@ -477,7 +526,7 @@ function heroBackupControls(): string {
   const importPanel = pendingHeroImport
     ? `<div class="hero-import-confirm"><button type="button" id="confirm-hero-import" class="btn danger">${L("Replace my hero with", "Sostituisci il mio eroe con")} “${esc(pendingHeroImport.name || t().hero)}”</button><button type="button" id="cancel-hero-import" class="btn">${t().cancel}</button></div>`
     : "";
-  return `<div class="hero-backup"><p class="muted">${m().heroBackupHelp}</p><div class="row"><button type="button" id="export-hero" class="btn">${m().exportHero}</button><label class="btn file-button">${m().importHero}<input id="import-hero" type="file" accept="application/json,.json"></label></div>${importPanel}</div>`;
+  return `<div class="hero-backup"><p class="muted">${m().heroBackupHelp}</p><div class="row"><button type="button" id="export-hero" class="btn">${m().exportHero}</button><label class="btn file-button">${m().importHero}<input id="import-hero" type="file" accept="application/json,.json"></label><button type="button" id="reset-hero" class="btn danger">${m().resetHero}</button></div>${importPanel}</div>`;
 }
 
 function sheetView(): string {
@@ -490,7 +539,14 @@ function sheetView(): string {
     h.growth
       .slice()
       .reverse()
-      .map((x) => `<article class="growth-entry"><strong>${esc(x.trait || c.growth)}</strong><p>${esc(x.moment)}</p><small>${esc(x.session)} · ${formatDate(x.createdAt, { dateStyle: "short" })}</small></article>`)
+      .map((x) =>
+        editable && isEditing("growth", x.id)
+          ? editorForm("growth", x.id, [
+              { key: "trait", label: L("Trait changed", "Tratto evoluto"), type: "text", value: x.trait, max: LIMITS.growthTrait },
+              { key: "moment", label: L("Significant moment", "Momento significativo"), type: "textarea", value: x.moment, max: LIMITS.growthMoment },
+            ])
+          : `<article class="growth-entry">${editable ? entryActions("growth", x.id, x.trait || x.moment, "data-delete-growth") : ""}<strong>${esc(x.trait || c.growth)}</strong><p>${esc(x.moment)}</p><small>${esc(x.session)} · ${formatDate(x.createdAt, { dateStyle: "short" })}</small></article>`,
+      )
       .join("") || `<div class="empty">${L("No growth moments", "Nessun momento di crescita")}</div>`;
   const pills = ids
     .map((id, i) => `<button type="button" data-player="${esc(id)}" class="player-pill ${selectedPlayerId === id ? "active" : ""}" aria-pressed="${selectedPlayerId === id}">${esc(playerName(id, i))}</button>`)
@@ -577,7 +633,8 @@ function historyView(): string {
     .reverse()
     .map((d) => `<article class="entry"><strong>${esc(d.playerName)}</strong> ${c.drew}<div class="drawn-row compact">${d.tokens.map(token).join("")}</div><span class="muted">${esc(d.action)} · ${formatDate(d.revealedAt, { dateStyle: "short", timeStyle: "short" })}</span></article>`)
     .join("");
-  return `<section class="card"><h2>${c.results}</h2>${entries || `<div class="empty">${c.none}</div>`}</section>`;
+  const clearButton = narratorView() && room.history.length ? `<button type="button" id="clear-history" class="btn danger">${m().clearHistory}</button>` : "";
+  return `<section class="card"><div class="roadmap-heading"><h2>${c.results}</h2>${clearButton}</div>${entries || `<div class="empty">${c.none}</div>`}</section>`;
 }
 
 function timelineView(): string {
@@ -600,7 +657,15 @@ function timelineView(): string {
   const events = visible
     .map((x) => {
       const hidden = timelineFilter !== "all" && x.type !== timelineFilter ? " hidden" : "";
-      return `<article class="timeline-event type-${x.type}" data-event-type="${x.type}"${hidden}><div class="timeline-dot"></div><div class="timeline-content"><div class="timeline-meta"><span>${esc(x.actor)}</span><time>${formatDate(x.createdAt, { hour: "2-digit", minute: "2-digit" })}</time>${!x.shared ? `<b>${L("Hidden", "Nascosto")}</b>` : ""}</div><h3>${esc(x.title)}</h3>${x.detail ? `<p>${esc(x.detail)}</p>` : ""}${isGM ? `<button type="button" data-delete-event="${x.id}" class="timeline-delete" aria-label="${m().delete}: ${esc(x.title)}">×</button>` : ""}</div></article>`;
+      const content =
+        isGM && isEditing("timeline", x.id)
+          ? editorForm("timeline", x.id, [
+              { key: "title", label: L("Event title", "Titolo evento"), type: "text", value: x.title, max: LIMITS.timelineTitle },
+              { key: "detail", label: L("Note details", "Dettagli della nota"), type: "textarea", value: x.detail, max: LIMITS.timelineDetail },
+              { key: "shared", label: L("Visible to players", "Visibile ai giocatori"), type: "checkbox", value: x.shared },
+            ])
+          : `<div class="timeline-meta"><span>${esc(x.actor)}</span><time>${formatDate(x.createdAt, { hour: "2-digit", minute: "2-digit" })}</time>${!x.shared ? `<b>${L("Hidden", "Nascosto")}</b>` : ""}</div><h3>${esc(x.title)}</h3>${x.detail ? `<p>${esc(x.detail)}</p>` : ""}${isGM ? entryActions("timeline", x.id, x.title, "data-delete-event") : ""}`;
+      return `<article class="timeline-event type-${x.type}" data-event-type="${x.type}"${hidden}><div class="timeline-dot"></div><div class="timeline-content">${content}</div></article>`;
     })
     .join("");
   return `<section class="card timeline-card"><div class="timeline-heading"><h2>${L("Session timeline", "Cronologia sessione")}</h2>${isGM ? `<button type="button" id="clear-timeline" class="btn danger">${L("Clear", "Svuota")}</button>` : ""}</div>${composer}<div class="timeline-filters" role="group" aria-label="${L("Filter events", "Filtra eventi")}">${filters}</div><div class="timeline-list">${events || `<div class="empty">${L("No events recorded", "Nessun evento registrato")}</div>`}</div></section>`;
@@ -623,10 +688,18 @@ function codexView(): string {
     ? `<div class="codex-compose" data-draft-scope="codex"><input id="codex-title" maxlength="${LIMITS.codexTitle}" placeholder="${L("Title", "Titolo")}"><select id="codex-category" aria-label="${m().codexCategory}">${categoryOptions}</select><textarea id="codex-detail" maxlength="${LIMITS.codexDetail}" placeholder="${L("Details", "Dettagli")}"></textarea><label><input id="codex-gm-only" type="checkbox"> ${labels.private}</label><button type="button" id="add-codex-entry" class="btn primary">${L("Add entry", "Aggiungi voce")}</button></div>`
     : "";
   const entries = visible
-    .map(
-      (x) =>
-        `<article class="codex-entry" data-codex-category="${x.category}" data-codex-text="${esc(`${x.title} ${x.detail}`.toLowerCase())}"><div class="codex-entry-head"><span class="codex-category">${labels[x.category]}</span>${x.gmOnly ? `<b class="codex-private">${labels.private}</b>` : ""}${isGM ? `<button type="button" class="codex-delete" data-delete-codex="${x.id}" title="${m().delete}" aria-label="${m().delete}: ${esc(x.title)}">×</button>` : ""}</div><h3>${esc(x.title)}</h3>${x.detail ? `<p>${esc(x.detail)}</p>` : ""}</article>`,
-    )
+    .map((x) => {
+      const filterAttrs = `data-codex-category="${x.category}" data-codex-text="${esc(`${x.title} ${x.detail}`.toLowerCase())}"`;
+      if (isGM && isEditing("codex", x.id)) {
+        return `<article class="codex-entry" ${filterAttrs}>${editorForm("codex", x.id, [
+          { key: "title", label: L("Title", "Titolo"), type: "text", value: x.title, max: LIMITS.codexTitle },
+          { key: "category", label: m().codexCategory, type: "select", value: x.category, options: CODEX_CATEGORIES.map((v) => [v, labels[v]] as const) },
+          { key: "detail", label: L("Details", "Dettagli"), type: "textarea", value: x.detail, max: LIMITS.codexDetail },
+          { key: "gmOnly", label: labels.private, type: "checkbox", value: x.gmOnly },
+        ])}</article>`;
+      }
+      return `<article class="codex-entry" ${filterAttrs}><div class="codex-entry-head"><span class="codex-category">${labels[x.category]}</span>${x.gmOnly ? `<b class="codex-private">${labels.private}</b>` : ""}${isGM ? entryActions("codex", x.id, x.title, "data-delete-codex") : ""}</div><h3>${esc(x.title)}</h3>${x.detail ? `<p>${esc(x.detail)}</p>` : ""}</article>`;
+    })
     .join("");
   return `<section class="card codex-card"><div class="codex-heading"><h2>${L("Campaign Codex", "Codex della campagna")}</h2></div><div class="codex-toolbar" data-draft-scope="codex-filter"><input id="codex-search" type="search" maxlength="${LIMITS.search}" placeholder="${L("Search the codex", "Cerca nel codex")}"><select id="codex-filter" aria-label="${m().codexCategory}"><option value="all">${labels.all}</option>${categoryOptions}</select></div>${composer}<div id="codex-results" class="codex-results">${entries || `<div class="empty">${L("No codex entries", "Nessuna voce nel codex")}</div>`}</div></section>`;
 }
@@ -648,9 +721,16 @@ function npcView(): string {
   const entries = room.npcs
     .slice()
     .reverse()
-    .map(
-      (x) =>
-        `<article class="npc-card-entry"><div class="npc-head"><strong>${esc(x.name)}</strong><b>${esc(x.status || "—")}</b></div><p><b>${L("Traits", "Tratti")}:</b> ${esc(x.traits || "—")}</p><p><b>${L("Motivation", "Motivazione")}:</b> ${esc(x.motivation || "—")}</p><p><b>${L("Secrets", "Segreti")}:</b> ${esc(x.secrets || "—")}</p><button type="button" class="codex-delete" data-delete-npc="${x.id}" title="${m().delete}" aria-label="${m().delete}: ${esc(x.name)}">×</button></article>`,
+    .map((x) =>
+      isEditing("npc", x.id)
+        ? editorForm("npc", x.id, [
+            { key: "name", label: L("Name", "Nome"), type: "text", value: x.name, max: LIMITS.npcName },
+            { key: "traits", label: L("Traits", "Tratti"), type: "text", value: x.traits, max: LIMITS.npcField },
+            { key: "motivation", label: L("Motivation", "Motivazione"), type: "text", value: x.motivation, max: LIMITS.npcField },
+            { key: "secrets", label: L("Secrets (Narrator)", "Segreti (GM)"), type: "textarea", value: x.secrets, max: LIMITS.npcSecrets },
+            { key: "status", label: L("Status", "Stato"), type: "text", value: x.status, max: LIMITS.npcField },
+          ])
+        : `<article class="npc-card-entry">${entryActions("npc", x.id, x.name, "data-delete-npc")}<div class="npc-head"><strong>${esc(x.name)}</strong><b>${esc(x.status || "—")}</b></div><p><b>${L("Traits", "Tratti")}:</b> ${esc(x.traits || "—")}</p><p><b>${L("Motivation", "Motivazione")}:</b> ${esc(x.motivation || "—")}</p><p><b>${L("Secrets", "Segreti")}:</b> ${esc(x.secrets || "—")}</p></article>`,
     )
     .join("");
   return `<section class="card npc-card"><div class="roadmap-heading"><h2>${L("NPC Manager", "Gestione PNG")}</h2></div><p class="notice privacy-notice">${t().hiddenNotice}</p>
@@ -658,8 +738,10 @@ function npcView(): string {
 <div class="npc-grid">${entries || `<div class="empty">${L("No NPCs recorded", "Nessun PNG registrato")}</div>`}</div></section>`;
 }
 
+const fateStatusLabels = () => ({ open: L("Open", "Aperto"), progress: L("In progress", "In corso"), resolved: L("Resolved", "Risolto") });
+
 function fateStatusOptions(selected: FateThread["status"]): string {
-  const labels = { open: L("Open", "Aperto"), progress: L("In progress", "In corso"), resolved: L("Resolved", "Risolto") };
+  const labels = fateStatusLabels();
   return FATE_STATUSES.map((status) => `<option value="${status}" ${status === selected ? "selected" : ""}>${labels[status]}</option>`).join("");
 }
 
@@ -668,9 +750,16 @@ function fateView(): string {
   const entries = room.fateThreads
     .slice()
     .reverse()
-    .map(
-      (x) =>
-        `<article class="fate-entry status-${x.status}"><div class="fate-head"><strong>${esc(x.title)}</strong><select data-fate-status="${x.id}" aria-label="${m().fateStatus}: ${esc(x.title)}">${fateStatusOptions(x.status)}</select></div><p>${esc(x.detail)}</p><small>${esc(x.characters.join(", ")) || "—"} · ${esc(x.scene || "—")}</small><button type="button" class="codex-delete" data-delete-fate="${x.id}" title="${m().delete}" aria-label="${m().delete}: ${esc(x.title)}">×</button></article>`,
+    .map((x) =>
+      isEditing("fate", x.id)
+        ? editorForm("fate", x.id, [
+            { key: "title", label: L("Thread title", "Titolo"), type: "text", value: x.title, max: LIMITS.fateTitle },
+            { key: "detail", label: L("Details", "Dettagli"), type: "textarea", value: x.detail, max: LIMITS.fateDetail },
+            { key: "status", label: m().fateStatus, type: "select", value: x.status, options: FATE_STATUSES.map((s) => [s, fateStatusLabels()[s]] as const) },
+            { key: "characters", label: L("Linked characters (comma-separated)", "Personaggi collegati (separati da virgole)"), type: "text", value: x.characters.join(", "), max: LIMITS.fateCharacters },
+            { key: "scene", label: L("Linked scene", "Scena collegata"), type: "text", value: x.scene, max: LIMITS.fateScene },
+          ])
+        : `<article class="fate-entry status-${x.status}">${entryActions("fate", x.id, x.title, "data-delete-fate")}<div class="fate-head"><strong>${esc(x.title)}</strong><select data-fate-status="${x.id}" aria-label="${m().fateStatus}: ${esc(x.title)}">${fateStatusOptions(x.status)}</select></div><p>${esc(x.detail)}</p><small>${esc(x.characters.join(", ")) || "—"} · ${esc(x.scene || "—")}</small></article>`,
     )
     .join("");
   return `<section class="card fate-card"><div class="roadmap-heading"><h2>${L("Fate Thread Tracker", "Fili del destino")}</h2></div>
@@ -685,24 +774,45 @@ function relationsView(): string {
     ? `<div class="relation-compose" data-draft-scope="relation"><input id="relation-from" maxlength="${LIMITS.relationName}" placeholder="${L("Character or NPC", "Personaggio o PNG")}"><input id="relation-to" maxlength="${LIMITS.relationName}" placeholder="${L("Related to", "Destinatario")}"><input id="relation-kind" maxlength="${LIMITS.relationKind}" placeholder="${L("Trust, rivalry, duty...", "Legame (fiducia, rivalità, debito...)")}"><input id="relation-strength" type="range" min="-3" max="3" value="0" aria-label="${m().relationStrength}"><label><input id="relation-gm-only" type="checkbox"> ${L("Hidden from players", "Nascosto ai giocatori")}</label><button type="button" id="add-relation" class="btn primary">${L("Add relation", "Aggiungi relazione")}</button></div>`
     : "";
   const entries = visible
-    .map(
-      (x) =>
-        `<article class="relationship-node"><div><strong>${esc(x.from)}</strong><span>${esc(x.kind || "—")}</span><strong>${esc(x.to)}</strong></div><b>${x.strength > 0 ? "+" : ""}${x.strength}</b>${x.gmOnly ? `<b class="codex-private">${L("Hidden", "Nascosto")}</b>` : ""}${isGM ? `<button type="button" class="codex-delete" data-delete-relation="${x.id}" title="${m().delete}" aria-label="${m().delete}: ${esc(x.from)} – ${esc(x.to)}">×</button>` : ""}</article>`,
+    .map((x) =>
+      isGM && isEditing("relation", x.id)
+        ? editorForm("relation", x.id, [
+            { key: "from", label: L("Character or NPC", "Personaggio o PNG"), type: "text", value: x.from, max: LIMITS.relationName },
+            { key: "to", label: L("Related to", "Destinatario"), type: "text", value: x.to, max: LIMITS.relationName },
+            { key: "kind", label: L("Trust, rivalry, duty...", "Legame (fiducia, rivalità, debito...)"), type: "text", value: x.kind, max: LIMITS.relationKind },
+            { key: "strength", label: `${m().relationStrength} (−3 … +3)`, type: "range", value: x.strength, min: -3, max: 3 },
+            { key: "gmOnly", label: L("Hidden from players", "Nascosto ai giocatori"), type: "checkbox", value: x.gmOnly },
+          ])
+        : `<article class="relationship-node${isGM ? " has-actions" : ""}"><div><strong>${esc(x.from)}</strong><span>${esc(x.kind || "—")}</span><strong>${esc(x.to)}</strong></div><b>${x.strength > 0 ? "+" : ""}${x.strength}</b>${x.gmOnly ? `<b class="codex-private">${L("Hidden", "Nascosto")}</b>` : ""}${isGM ? entryActions("relation", x.id, `${x.from} – ${x.to}`, "data-delete-relation") : ""}</article>`,
     )
     .join("");
   return `<section class="card relations-card"><div class="roadmap-heading"><h2>${L("Relationship Web", "Rete delle relazioni")}</h2></div>${composer}<div class="relationship-web">${entries || `<div class="empty">${L("No relationships recorded", "Nessuna relazione registrata")}</div>`}</div></section>`;
 }
 
 function recapView(): string {
+  const isGM = narratorView();
+  const keyEventsLabel = L("Key events", "Eventi chiave");
+  const questionsLabel = L("Outstanding questions", "Domande aperte");
   const entries = room.recaps
     .slice()
     .reverse()
-    .map(
-      (x) =>
-        `<article class="recap-entry"><time>${formatDate(x.createdAt, { dateStyle: "medium", timeStyle: "short" })}</time><p>${esc(x.summary)}</p><h3>${L("Key events", "Eventi chiave")}</h3><ul>${x.keyEvents.map((v) => `<li>${esc(v)}</li>`).join("")}</ul><h3>${L("Outstanding questions", "Domande aperte")}</h3><ul>${x.questions.map((v) => `<li>${esc(v)}</li>`).join("")}</ul></article>`,
-    )
+    .map((x) => {
+      const time = `<time>${formatDate(x.createdAt, { dateStyle: "medium", timeStyle: "short" })}</time>`;
+      if (isGM && isEditing("recap", x.id)) {
+        return `<article class="recap-entry">${time}${editorForm("recap", x.id, [
+          { key: "summary", label: L("Summary", "Riassunto"), type: "textarea", value: x.summary, max: LIMITS.recapSummary },
+          { key: "keyEvents", label: `${keyEventsLabel} (${m().oneLine})`, type: "textarea", value: linesValue(x.keyEvents), max: 20 * (LIMITS.recapLine + 1) },
+          { key: "questions", label: `${questionsLabel} (${m().oneLine})`, type: "textarea", value: linesValue(x.questions), max: 50 * (LIMITS.recapLine + 1) },
+        ])}</article>`;
+      }
+      const list = (items: string[]) => (items.length ? `<ul>${items.map((v) => `<li>${esc(v)}</li>`).join("")}</ul>` : `<p class="muted">—</p>`);
+      return `<article class="recap-entry">${isGM ? entryActions("recap", x.id, x.summary || formatDate(x.createdAt, { dateStyle: "medium" }), "data-delete-recap") : ""}${time}<p>${esc(x.summary)}</p><h3>${keyEventsLabel}</h3>${list(x.keyEvents)}<h3>${questionsLabel}</h3>${list(x.questions)}</article>`;
+    })
     .join("");
-  return `<section class="card recap-card"><div class="roadmap-heading"><h2>${L("Session Recaps", "Riassunti sessione")}</h2>${narratorView() ? `<button type="button" id="generate-recap" class="btn primary">${L("Generate recap", "Genera riassunto")}</button>` : ""}</div><div class="recap-list">${entries || `<div class="empty">${L("No recaps generated", "Nessun riassunto generato")}</div>`}</div></section>`;
+  const actions = isGM
+    ? `<div class="row">${room.recaps.length ? `<button type="button" id="clear-recaps" class="btn danger">${m().clearRecaps}</button>` : ""}<button type="button" id="generate-recap" class="btn primary">${L("Generate recap", "Genera riassunto")}</button></div>`
+    : "";
+  return `<section class="card recap-card"><div class="roadmap-heading"><h2>${L("Session Recaps", "Riassunti sessione")}</h2>${actions}</div><div class="recap-list">${entries || `<div class="empty">${L("No recaps generated", "Nessun riassunto generato")}</div>`}</div></section>`;
 }
 
 // ---- Narrator console ---------------------------------------------------------
@@ -720,7 +830,7 @@ function creationRulesEditor(): string {
     const mode = (v: CharacterRule["mode"], label: string) => `<option value="${v}" ${rule.mode === v ? "selected" : ""}>${label}</option>`;
     return `<section class="creation-rule"><label for="rule-mode-${category}">${categoryLabel(category)}</label><select id="rule-mode-${category}" data-rule-mode="${category}" aria-label="${c.ruleMode}: ${categoryLabel(category)}">${mode("open", c.open)}${mode("suggestions", c.suggestions)}${mode("restricted", c.restricted)}</select><label for="rule-options-${category}">${c.optionsLabel}</label><textarea id="rule-options-${category}" data-rule-options="${category}" rows="3" maxlength="1620" placeholder="${c.optionsPlaceholder}">${esc(rule.options.join("\n"))}</textarea><details class="option-import" data-key="import-${category}"><summary>${c.importOptions}</summary><p>${c.importHelp}</p><textarea data-import-text="${category}" rows="3" maxlength="100000" aria-label="${c.importOptions}: ${categoryLabel(category)}" placeholder="${c.importPlaceholder}"></textarea><button type="button" class="btn" data-import-paste="${category}">${c.importPasted}</button><label for="rule-import-file-${category}">${c.importFile}</label><input id="rule-import-file-${category}" data-import-file="${category}" type="file" accept=".txt,.csv,text/plain,text/csv"><small data-import-status="${category}" role="status" aria-live="polite"></small></details></section>`;
   }).join("");
-  return `<details class="creation-rules" data-key="creation-rules" data-draft-scope="creation-rules"><summary>${c.creation}</summary><p class="creation-rules-note">${c.creationHelp}</p><div class="creation-rule-grid">${sections}</div><button type="button" id="save-creation-rules" class="btn primary">${c.saveRules}</button></details>`;
+  return `<details class="creation-rules" data-key="creation-rules" data-draft-scope="creation-rules"><summary>${c.creation}</summary><p class="creation-rules-note">${c.creationHelp}</p><div class="creation-rule-grid">${sections}</div><div class="row"><button type="button" id="save-creation-rules" class="btn primary">${c.saveRules}</button><button type="button" id="reset-creation-rules" class="btn danger">${m().resetRules}</button></div></details>`;
 }
 
 function storageMeter(): string {
@@ -752,9 +862,10 @@ function gmView(): string {
     })
     .join("");
   const complications = room.complications
-    .map(
-      (x) =>
-        `<div class="complication ${x.spent ? "spent" : ""}"><label><input type="checkbox" data-spend-complication="${x.id}" ${x.spent ? "checked" : ""}> ${esc(x.text)}</label><button type="button" data-delete-complication="${x.id}" aria-label="${m().delete}: ${esc(x.text)}">×</button></div>`,
+    .map((x) =>
+      isEditing("complication", x.id)
+        ? editorForm("complication", x.id, [{ key: "text", label: L("Complication", "Complicazione"), type: "text", value: x.text, max: LIMITS.complication }])
+        : `<div class="complication ${x.spent ? "spent" : ""}"><label><input type="checkbox" data-spend-complication="${x.id}" ${x.spent ? "checked" : ""}> ${esc(x.text)}</label>${entryActions("complication", x.id, x.text, "data-delete-complication")}</div>`,
     )
     .join("");
   const composer = a
@@ -763,7 +874,7 @@ function gmView(): string {
   return `<section class="card gm-console"><h2>${L("Narrator console", "Console narratore")}</h2><p class="notice privacy-notice">${c.hiddenNotice}</p>${storageMeter()}
 <div class="campaign-dashboard"><div><b>${L("Session", "Sessione")}</b><input id="session-number" type="number" inputmode="numeric" step="1" min="1" max="9999" value="${room.sessionNumber}" aria-label="${L("Session", "Sessione")}"></div><div><b>${L("Active scene", "Scena attiva")}</b><input id="active-scene" maxlength="${LIMITS.activeScene}" value="${esc(room.activeScene)}" placeholder="${L("Scene title", "Titolo della scena")}"></div><div><b>${L("Active threads", "Fili attivi")}</b><span>${room.fateThreads.filter((x) => x.status !== "resolved").length}</span></div><div><b>${L("NPCs", "PNG in gioco")}</b><span>${room.npcs.length}</span></div><div><b>${L("Recent events", "Eventi recenti")}</b><span>${room.timeline.filter((x) => x.shared).length}</span></div></div>
 <div class="gm-grid"><section><h3>${L("Test composer", "Compositore della prova")}</h3>${composer}</section>
-<section><h3>${L("Complications", "Complicazioni")} <span class="pool-badge">${room.complicationPool}</span></h3><div class="complication-entry" data-draft-scope="complication"><input id="new-complication" maxlength="${LIMITS.complication}" placeholder="${L("Describe a complication", "Descrivi una complicazione")}"><button type="button" id="add-complication" class="btn" aria-label="${m().addComplication}">+</button></div><div class="complication-list">${complications || `<div class="empty">${L("No complications", "Nessuna complicazione")}</div>`}</div><div class="pool-controls"><button type="button" data-pool="-1" class="btn" aria-label="${m().poolDecrease}">− N</button><button type="button" data-pool="1" class="btn" aria-label="${m().poolIncrease}">+ N</button></div></section></div>
+<section><h3>${L("Complications", "Complicazioni")} <span class="pool-badge">${room.complicationPool}</span></h3><div class="complication-entry" data-draft-scope="complication"><input id="new-complication" maxlength="${LIMITS.complication}" placeholder="${L("Describe a complication", "Descrivi una complicazione")}"><button type="button" id="add-complication" class="btn" aria-label="${m().addComplication}">+</button></div><div class="complication-list">${complications || `<div class="empty">${L("No complications", "Nessuna complicazione")}</div>`}</div><div class="pool-controls"><button type="button" data-pool="-1" class="btn" aria-label="${m().poolDecrease}">− N</button><button type="button" data-pool="1" class="btn" aria-label="${m().poolIncrease}">+ N</button><button type="button" id="reset-pool" class="btn danger" ${room.complicationPool ? "" : "disabled"}>${m().resetPool}</button></div></section></div>
 <section><h3>${L("Party dashboard", "Panoramica eroi")}</h3><div class="gm-party">${cards}</div></section>${creationRulesEditor()}</section>`;
 }
 
@@ -1418,7 +1529,185 @@ function bindNarratorConsole(): void {
   });
 }
 
+function parseEditTarget(raw: string | undefined): { kind: EditKind; id: string } | null {
+  const [kind, id] = (raw ?? "").split(":");
+  const match = EDIT_KINDS.find((k) => k === kind);
+  return match && id ? { kind: match, id } : null;
+}
+
+function closeEditor(): void {
+  forgetDraftsWithPrefix(EDIT_DRAFT_PREFIX);
+  editingItem = null;
+  render();
+}
+
+/** Applies `patch` to the entry with `id`; cancels the write if someone else deleted it meanwhile. */
+function patchEntry<T extends { id: string }>(list: T[], id: string, patch: Partial<T>): void | false {
+  const entry = list.find((x) => x.id === id);
+  if (!entry) return false;
+  Object.assign(entry, patch);
+}
+
+/** Reads the open edit form. Returns the room change to apply, or null if a required field is empty. */
+function roomEdit(kind: Exclude<EditKind, "growth">, id: string): ((r: RoomState) => void | false) | null {
+  const text = (key: string, max: number) => clip(value(`#edit-${key}`), max);
+  const flag = (key: string) => checked(`#edit-${key}`);
+  const updatedAt = now();
+  switch (kind) {
+    case "recap": {
+      const summary = text("summary", LIMITS.recapSummary);
+      const keyEvents = clipLines(value("#edit-keyEvents"), 20, LIMITS.recapLine);
+      const questions = clipLines(value("#edit-questions"), 50, LIMITS.recapLine);
+      if (!summary && !keyEvents.length && !questions.length) return null;
+      return (r) => patchEntry(r.recaps, id, { summary, keyEvents, questions });
+    }
+    case "codex": {
+      const title = text("title", LIMITS.codexTitle);
+      if (!title) return null;
+      const category = CODEX_CATEGORIES.find((c) => c === value("#edit-category")) ?? "note";
+      const detail = text("detail", LIMITS.codexDetail);
+      const gmOnly = flag("gmOnly");
+      return (r) => patchEntry(r.codex, id, { title, category, detail, gmOnly, updatedAt });
+    }
+    case "npc": {
+      const name = text("name", LIMITS.npcName);
+      if (!name) return null;
+      const patch = {
+        name,
+        traits: text("traits", LIMITS.npcField),
+        motivation: text("motivation", LIMITS.npcField),
+        secrets: text("secrets", LIMITS.npcSecrets),
+        status: text("status", LIMITS.npcField),
+        updatedAt,
+      };
+      return (r) => patchEntry(r.npcs, id, patch);
+    }
+    case "fate": {
+      const title = text("title", LIMITS.fateTitle);
+      if (!title) return null;
+      const patch = {
+        title,
+        detail: text("detail", LIMITS.fateDetail),
+        status: FATE_STATUSES.find((s) => s === value("#edit-status")) ?? "open",
+        characters: text("characters", LIMITS.fateCharacters).split(",").map((v) => v.trim()).filter(Boolean).slice(0, 20),
+        scene: text("scene", LIMITS.fateScene),
+        updatedAt,
+      };
+      return (r) => patchEntry(r.fateThreads, id, patch);
+    }
+    case "relation": {
+      const from = text("from", LIMITS.relationName);
+      const to = text("to", LIMITS.relationName);
+      if (!from || !to) return null;
+      const patch = {
+        from,
+        to,
+        kind: text("kind", LIMITS.relationKind),
+        strength: Math.max(-3, Math.min(3, Math.trunc(Number(value("#edit-strength"))) || 0)),
+        gmOnly: flag("gmOnly"),
+        updatedAt,
+      };
+      return (r) => patchEntry(r.relationships, id, patch);
+    }
+    case "timeline": {
+      const title = text("title", LIMITS.timelineTitle);
+      if (!title) return null;
+      const patch = { title, detail: text("detail", LIMITS.timelineDetail), shared: flag("shared") };
+      return (r) => patchEntry(r.timeline, id, patch);
+    }
+    case "complication": {
+      const complication = text("text", LIMITS.complication);
+      if (!complication) return null;
+      return (r) => patchEntry(r.complications, id, { text: complication });
+    }
+  }
+}
+
+async function saveEdit(kind: EditKind, id: string): Promise<void> {
+  if (kind === "growth") {
+    const entry = hero.growth.find((x) => x.id === id);
+    if (!entry) return closeEditor();
+    const trait = clip(value("#edit-trait"), LIMITS.growthTrait);
+    const moment = clip(value("#edit-moment"), LIMITS.growthMoment);
+    if (!trait && !moment) return toastError(m().editRequired);
+    entry.trait = trait;
+    entry.moment = moment || trait;
+    forgetDraftsWithPrefix(EDIT_DRAFT_PREFIX);
+    editingItem = null;
+    await saveHero();
+    return;
+  }
+  if (!canNarrate()) return closeEditor();
+  const change = roomEdit(kind, id);
+  if (!change) return toastError(m().editRequired);
+  if (await updateRoom(change)) closeEditor();
+}
+
+function bindEditing(): void {
+  on<HTMLButtonElement>("[data-edit-item]", "click", (el) => {
+    const target = parseEditTarget(el.dataset.editItem);
+    if (!target) return;
+    forgetDraftsWithPrefix(EDIT_DRAFT_PREFIX); // a form left open on another tab must not leak its text
+    editingItem = target;
+    render();
+    document.querySelector<HTMLElement>(".item-editor input:not([type=checkbox]), .item-editor textarea, .item-editor select")?.focus();
+  });
+  on<HTMLButtonElement>("[data-save-edit]", "click", (el) => {
+    const target = parseEditTarget(el.dataset.saveEdit);
+    if (target) void saveEdit(target.kind, target.id);
+  });
+  on("[data-cancel-edit]", "click", () => closeEditor());
+  on<HTMLElement>("[data-edit-form]", "keydown", (el, e) => {
+    const key = (e as KeyboardEvent).key;
+    if (key === "Escape") {
+      e.preventDefault();
+      closeEditor();
+    } else if (key === "Enter" && e.target instanceof HTMLInputElement && e.target.type !== "checkbox") {
+      e.preventDefault();
+      const target = parseEditTarget(el.dataset.editForm);
+      if (target) void saveEdit(target.kind, target.id);
+    }
+  });
+
+  // Deleting and resetting.
+  on<HTMLButtonElement>("[data-delete-growth]", "click", async (el) => {
+    hero.growth = hero.growth.filter((x) => x.id !== el.dataset.deleteGrowth);
+    await saveHero();
+  });
+  on<HTMLButtonElement>("[data-delete-recap]", "click", (el) => {
+    if (canNarrate()) void updateRoom((r) => void (r.recaps = r.recaps.filter((x) => x.id !== el.dataset.deleteRecap)));
+  });
+  const confirmed = (selector: string, label: string, action: () => void | Promise<void>) => {
+    const button = document.querySelector<HTMLButtonElement>(selector);
+    if (button) confirmByRepeat(button, label, action);
+  };
+  confirmed("#clear-recaps", m().confirmClear, () => {
+    if (canNarrate()) void updateRoom((r) => void (r.recaps = []));
+  });
+  confirmed("#clear-history", m().confirmClear, () => {
+    if (canNarrate()) void updateRoom((r) => void (r.history = []));
+  });
+  confirmed("#reset-pool", m().confirmReset, () => {
+    if (canNarrate()) void updateRoom((r) => void (r.complicationPool = 0));
+  });
+  confirmed("#reset-creation-rules", m().confirmReset, async () => {
+    if (!canNarrate() && OBR.isAvailable) return;
+    clearDrafts(document.querySelector('[data-draft-scope="creation-rules"]'));
+    await saveCampaign({ ...campaign, creationRules: normaliseCampaign(undefined).creationRules });
+  });
+  confirmed("#reset-hero", m().confirmReset, async () => {
+    hero = blankHero();
+    movingTrait = null;
+    editingTrait = null;
+    pendingHeroImport = null;
+    clearDrafts(document.querySelector(".sheet-card"));
+    notify(m().resetHeroDone, "info", closeLabel());
+    await saveHero();
+  });
+}
+
 function bind(): void {
+  bindEditing();
   bindHeroSheet();
   bindTest();
   bindTimelineAndCodex();
@@ -1460,6 +1749,7 @@ document.addEventListener("click", (e) => {
     tab = tabButton.dataset.tab;
     movingTrait = null;
     editingTrait = null;
+    editingItem = null;
     render();
     document.querySelector<HTMLElement>(`#tab-${tab}`)?.focus();
     return;
@@ -1494,8 +1784,7 @@ document.addEventListener("keydown", (e) => {
 async function start(): Promise<void> {
   installDraftTracking();
   if (!OBR.isAvailable) {
-    campaign = normaliseCampaign(readLocalJson(LOCAL_CAMPAIGN));
-    loaded = true;
+    campaign = normaliseCampaign(readLocalJson(LOCAL_CAMPAIGN));    loaded = true;
     render();
     return;
   }

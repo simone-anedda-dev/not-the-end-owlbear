@@ -179,9 +179,11 @@ ${list([
   "If the narrator changes the allowed options, traits that are no longer on a list are kept but outlined, and a warning appears under the hive. Change them with the narrator.",
 ])}
 <h4>Growth journal</h4>
-<p>When your hero changes, write the <strong>Trait changed</strong> and the <strong>Significant moment</strong>, then press <strong>Record growth</strong>. Each entry is labelled with the session number set by the narrator. The newest entries appear first; the last 50 are kept.</p>
+<p>When your hero changes, write the <strong>Trait changed</strong> and the <strong>Significant moment</strong>, then press <strong>Record growth</strong>. Each entry is labelled with the session number set by the narrator. The newest entries appear first; the last 50 are kept. On your own sheet, ✎ edits an entry (<strong>Save</strong>, or Enter, keeps the change; <strong>Cancel</strong>, or Escape, discards it) and × deletes it.</p>
 <h4>Backup and moving to another device</h4>
-<p>Your hero is saved in this browser and follows you to every room you open here. <strong>Export hero</strong> downloads it as a <code>.json</code> file. On another device or browser, press <strong>Import hero</strong>, choose the file, then press <strong>Replace my hero with “…”</strong> twice to confirm. Importing replaces your whole current hero. See <em>Files you can import</em> for the file's format.</p>`,
+<p>Your hero is saved in this browser and follows you to every room you open here. <strong>Export hero</strong> downloads it as a <code>.json</code> file. On another device or browser, press <strong>Import hero</strong>, choose the file, then press <strong>Replace my hero with “…”</strong> twice to confirm. Importing replaces your whole current hero. See <em>Files you can import</em> for the file's format.</p>
+<h4>Starting over</h4>
+<p><strong>Reset hero</strong> clears the whole sheet (name, portrait, traits, misfortunes, states, notes and growth journal) so you can make a new hero. Press it twice to confirm. It can't be undone, so export a backup first if you might want the hero back.</p>`,
     },
     {
       key: "tests",
@@ -207,7 +209,7 @@ ${list([
   "Taking a risk (drawing up to 5 tokens) is not automated: play it at the table, using the <strong>Rules</strong> tab.",
 ])}
 <h4>History</h4>
-<p><strong>History</strong> lists revealed draws, newest first, with the player, the tokens, the action and the time. The last 20 are kept.</p>`,
+<p><strong>History</strong> lists revealed draws, newest first, with the player, the tokens, the action and the time. The last 20 are kept. The narrator can press <strong>Clear history</strong> twice to delete them all.</p>`,
     },
     {
       key: "timeline",
@@ -216,7 +218,7 @@ ${list([
         "The timeline records events automatically: tests shared, draws revealed, complications added, misfortunes inflicted, and heroes leaving or returning to the scene.",
         "Use the filter buttons (All, Tests, Draws, Complications, Scene, Notes) to show one kind of event.",
         "Narrator: write an <strong>Event title</strong> (required) and optional <strong>Note details</strong>, then press <strong>Add note</strong>. Untick <strong>Visible to players</strong> to hide the note from players' view.",
-        "Narrator: × deletes one event. <strong>Clear</strong> deletes them all; press it twice to confirm.",
+        "Narrator: ✎ edits an event's title, details and visibility; × deletes it. <strong>Clear</strong> deletes them all; press it twice to confirm.",
         "The last 100 events are kept. When room storage is full, the oldest events are removed first.",
       ])}`,
     },
@@ -227,17 +229,17 @@ ${list([
         "Everyone can read the Codex. Type in <strong>Search the codex</strong> to search titles and details, and use the category list to show only one category.",
         "Narrator: write a <strong>Title</strong> (required), choose a category (Characters, Locations, Factions, Important items or Session notes), add <strong>Details</strong> and press <strong>Add entry</strong>.",
         "Tick <strong>Hidden from players</strong> to keep an entry out of players' view.",
-        "× deletes an entry. Up to 50 entries are kept.",
+        "Narrator: ✎ edits an entry (title, category, details and visibility); × deletes it. Up to 50 entries are kept.",
       ])}`,
     },
     {
       key: "relations",
       title: "Relationships",
       body: `${list([
-        "Everyone can read the relationship web. Only the narrator adds and deletes relationships.",
+        "Everyone can read the relationship web. Only the narrator adds, edits and deletes relationships.",
         "Fill in <strong>Character or NPC</strong> and <strong>Related to</strong> (both required) and the kind of bond (trust, rivalry, duty…).",
         "Set the strength with the slider, from −3 (hostile) through 0 to +3 (strong bond).",
-        "Tick <strong>Hidden from players</strong> if needed, then press <strong>Add relation</strong>. × deletes a relationship. Up to 100 are kept.",
+        "Tick <strong>Hidden from players</strong> if needed, then press <strong>Add relation</strong>. ✎ edits a relationship, including its strength and visibility; × deletes it. Up to 100 are kept.",
       ])}`,
     },
     {
@@ -246,7 +248,7 @@ ${list([
       body: `${list([
         "At the end of a session, the narrator presses <strong>Generate recap</strong>. Everyone can read the recaps.",
         "A recap records the session number and active scene, the last 5 timeline events visible to players as <em>Key events</em>, and every fate thread not yet resolved as <em>Outstanding questions</em>.",
-        "Recaps are snapshots and can't be edited, so set the session number and scene first. The last 20 are kept.",
+        "A recap is a snapshot: later changes to the timeline or threads don't update it. The narrator can press ✎ to correct the summary, key events and outstanding questions (one per line), or × to delete a recap. <strong>Clear all</strong> deletes every recap; press it twice to confirm. The last 20 are kept.",
       ])}`,
     },
     {
@@ -266,8 +268,8 @@ ${list([
 ])}
 <h4>Complications</h4>
 ${list([
-  "The number next to the title is the complication pool: the N tokens you can spend. It grows by every N revealed in a draw. Use <strong>− N</strong> and <strong>+ N</strong> to change it by hand.",
-  "Write a complication and press <strong>+</strong> to add it to the list and the timeline. Tick it when it has been used; × deletes it. Up to 30 are kept.",
+  "The number next to the title is the complication pool: the N tokens you can spend. It grows by every N revealed in a draw. Use <strong>− N</strong> and <strong>+ N</strong> to change it by hand, or press <strong>Reset pool to 0</strong> twice to empty it.",
+  "Write a complication and press <strong>+</strong> to add it to the list and the timeline. Tick it when it has been used; ✎ edits its text and × deletes it. Up to 30 are kept.",
 ])}
 <h4>Party dashboard</h4>
 ${list([
@@ -295,7 +297,7 @@ ${list(
     "Choose the mode for each field.",
     "Write the options in <strong>Allowed options</strong>, one per line: up to 20, at most 80 characters each, with no repeats.",
     "Or open <strong>Import a list</strong>: paste options and press <strong>Add pasted options</strong>, or choose a <code>.txt</code> or <code>.csv</code> file under <strong>Import a text file</strong>. Imported options are added to the box above; repeats are skipped.",
-    "Press <strong>Save character rules</strong>. Nothing changes for players until you save.",
+    "Press <strong>Save character rules</strong>. Nothing changes for players until you save. <strong>Reset to open text</strong> (press it twice) sets every field back to open text and empties the lists.",
   ],
   true,
 )}
@@ -310,13 +312,13 @@ ${list([
       title: "NPCs and fate threads (narrator)",
       body: `<h4>NPCs</h4>
 ${list([
-  "Fill in <strong>Name</strong> (required), <strong>Traits</strong>, <strong>Motivation</strong>, <strong>Secrets</strong> and <strong>Status</strong>, then press <strong>Add NPC</strong>. × deletes an NPC. Up to 50 are kept.",
+  "Fill in <strong>Name</strong> (required), <strong>Traits</strong>, <strong>Motivation</strong>, <strong>Secrets</strong> and <strong>Status</strong>, then press <strong>Add NPC</strong>. ✎ edits every field of an NPC; × deletes it. Up to 50 are kept.",
   "The NPCs tab is shown only in Narrator view, but it is stored in shared room data: see <em>Storage, privacy and limits</em>.",
 ])}
 <h4>Fate threads</h4>
 ${list([
   "Fill in <strong>Thread title</strong> (required), <strong>Details</strong>, the status, <strong>Linked characters</strong> (separated by commas) and <strong>Linked scene</strong>, then press <strong>Add thread</strong>.",
-  "Change a thread's status (Open, In progress, Resolved) from the list on its card. × deletes it. Up to 50 are kept.",
+  "Change a thread's status (Open, In progress, Resolved) from the list on its card. ✎ edits all of its fields; × deletes it. Up to 50 are kept.",
   "Threads that are not resolved count as active on the console and appear as <em>Outstanding questions</em> in recaps.",
 ])}`,
     },
@@ -459,9 +461,11 @@ ${list([
   "Se il narratore cambia le opzioni consentite, i tratti non più presenti in una lista restano ma vengono evidenziati, e sotto l'alveare compare un avviso. Modificali insieme al narratore.",
 ])}
 <h4>Diario di crescita</h4>
-<p>Quando l'eroe cambia, scrivi il <strong>Tratto evoluto</strong> e il <strong>Momento significativo</strong>, poi premi <strong>Registra crescita</strong>. Ogni voce riporta il numero di sessione impostato dal narratore. Le voci più recenti compaiono per prime; vengono conservate le ultime 50.</p>
+<p>Quando l'eroe cambia, scrivi il <strong>Tratto evoluto</strong> e il <strong>Momento significativo</strong>, poi premi <strong>Registra crescita</strong>. Ogni voce riporta il numero di sessione impostato dal narratore. Le voci più recenti compaiono per prime; vengono conservate le ultime 50. Sulla tua scheda, ✎ modifica una voce (<strong>Salva</strong>, o Invio, conferma; <strong>Annulla</strong>, o Esc, scarta le modifiche) e × la elimina.</p>
 <h4>Copia di sicurezza e cambio di dispositivo</h4>
-<p>Il tuo eroe è salvato in questo browser e ti segue in ogni stanza che apri qui. <strong>Esporta eroe</strong> lo scarica come file <code>.json</code>. Su un altro dispositivo o browser premi <strong>Importa eroe</strong>, scegli il file, poi premi due volte <strong>Sostituisci il mio eroe con “…”</strong> per confermare. L'importazione sostituisce tutto l'eroe attuale. Il formato del file è descritto in <em>File che puoi importare</em>.</p>`,
+<p>Il tuo eroe è salvato in questo browser e ti segue in ogni stanza che apri qui. <strong>Esporta eroe</strong> lo scarica come file <code>.json</code>. Su un altro dispositivo o browser premi <strong>Importa eroe</strong>, scegli il file, poi premi due volte <strong>Sostituisci il mio eroe con “…”</strong> per confermare. L'importazione sostituisce tutto l'eroe attuale. Il formato del file è descritto in <em>File che puoi importare</em>.</p>
+<h4>Ricominciare da capo</h4>
+<p><strong>Azzera eroe</strong> svuota tutta la scheda (nome, ritratto, tratti, sventure, stati, appunti e diario di crescita) per creare un nuovo eroe. Premilo due volte per confermare. Non si può annullare: se pensi di volere di nuovo l'eroe, esportane prima una copia.</p>`,
     },
     {
       key: "tests",
@@ -487,7 +491,7 @@ ${list([
   "Rischiare (estrarre fino a 5 token) non è automatizzato: gestiscilo al tavolo seguendo la scheda <strong>Regole</strong>.",
 ])}
 <h4>Cronologia</h4>
-<p><strong>Cronologia</strong> elenca le estrazioni rivelate, dalla più recente, con giocatore, token, azione e ora. Vengono conservate le ultime 20.</p>`,
+<p><strong>Cronologia</strong> elenca le estrazioni rivelate, dalla più recente, con giocatore, token, azione e ora. Vengono conservate le ultime 20. Il narratore può premere due volte <strong>Svuota cronologia</strong> per eliminarle tutte.</p>`,
     },
     {
       key: "timeline",
@@ -496,7 +500,7 @@ ${list([
         "La cronologia registra automaticamente: prove condivise, estrazioni rivelate, complicazioni aggiunte, sventure inflitte ed eroi che escono o rientrano in scena.",
         "Usa i filtri (Tutti, Prove, Estrazioni, Complicazioni, Scena, Note) per mostrare un solo tipo di evento.",
         "Narratore: scrivi un <strong>Titolo evento</strong> (obbligatorio) e, se vuoi, i <strong>Dettagli della nota</strong>, poi premi <strong>Aggiungi nota</strong>. Togli la spunta da <strong>Visibile ai giocatori</strong> per nasconderla alla loro vista.",
-        "Narratore: × elimina un evento. <strong>Svuota</strong> li elimina tutti; premilo due volte per confermare.",
+        "Narratore: ✎ modifica titolo, dettagli e visibilità di un evento; × lo elimina. <strong>Svuota</strong> li elimina tutti; premilo due volte per confermare.",
         "Vengono conservati gli ultimi 100 eventi. Quando lo spazio della stanza è pieno, vengono rimossi per primi i più vecchi.",
       ])}`,
     },
@@ -507,17 +511,17 @@ ${list([
         "Tutti possono leggere il Codex. Scrivi in <strong>Cerca nel codex</strong> per cercare in titoli e dettagli, e usa l'elenco delle categorie per mostrarne una sola.",
         "Narratore: scrivi un <strong>Titolo</strong> (obbligatorio), scegli una categoria (Personaggi, Luoghi, Fazioni, Oggetti importanti o Note di sessione), aggiungi i <strong>Dettagli</strong> e premi <strong>Aggiungi voce</strong>.",
         "Spunta <strong>Nascosto ai giocatori</strong> per escludere una voce dalla loro vista.",
-        "× elimina una voce. Vengono conservate fino a 50 voci.",
+        "Narratore: ✎ modifica una voce (titolo, categoria, dettagli e visibilità); × la elimina. Vengono conservate fino a 50 voci.",
       ])}`,
     },
     {
       key: "relations",
       title: "Relazioni",
       body: `${list([
-        "Tutti possono leggere la rete delle relazioni. Solo il narratore aggiunge ed elimina le relazioni.",
+        "Tutti possono leggere la rete delle relazioni. Solo il narratore aggiunge, modifica ed elimina le relazioni.",
         "Compila <strong>Personaggio o PNG</strong> e <strong>Destinatario</strong> (entrambi obbligatori) e il tipo di legame (fiducia, rivalità, debito…).",
         "Imposta l'intensità con il cursore, da −3 (ostile) a 0 fino a +3 (legame forte).",
-        "Spunta <strong>Nascosto ai giocatori</strong> se serve, poi premi <strong>Aggiungi relazione</strong>. × elimina una relazione. Ne vengono conservate fino a 100.",
+        "Spunta <strong>Nascosto ai giocatori</strong> se serve, poi premi <strong>Aggiungi relazione</strong>. ✎ modifica una relazione, compresi intensità e visibilità; × la elimina. Ne vengono conservate fino a 100.",
       ])}`,
     },
     {
@@ -526,7 +530,7 @@ ${list([
       body: `${list([
         "A fine sessione il narratore preme <strong>Genera riassunto</strong>. Tutti possono leggere i riassunti.",
         "Un riassunto registra numero di sessione e scena attiva, gli ultimi 5 eventi della cronologia visibili ai giocatori come <em>Eventi chiave</em> e tutti i fili del destino non risolti come <em>Domande aperte</em>.",
-        "I riassunti sono istantanee e non si possono modificare: imposta prima numero di sessione e scena. Vengono conservati gli ultimi 20.",
+        "Un riassunto è un'istantanea: le modifiche successive a cronologia o fili non lo aggiornano. Il narratore può premere ✎ per correggere riassunto, eventi chiave e domande aperte (uno per riga), o × per eliminarlo. <strong>Elimina tutti</strong> cancella ogni riassunto; premilo due volte per confermare. Vengono conservati gli ultimi 20.",
       ])}`,
     },
     {
@@ -546,8 +550,8 @@ ${list([
 ])}
 <h4>Complicazioni</h4>
 ${list([
-  "Il numero accanto al titolo è la riserva delle complicazioni: i token N che puoi spendere. Cresce con ogni N rivelato in un'estrazione. Usa <strong>− N</strong> e <strong>+ N</strong> per modificarla a mano.",
-  "Scrivi una complicazione e premi <strong>+</strong> per aggiungerla all'elenco e alla cronologia. Spuntala quando è stata usata; × la elimina. Ne vengono conservate fino a 30.",
+  "Il numero accanto al titolo è la riserva delle complicazioni: i token N che puoi spendere. Cresce con ogni N rivelato in un'estrazione. Usa <strong>− N</strong> e <strong>+ N</strong> per modificarla a mano, o premi due volte <strong>Azzera la riserva</strong> per svuotarla.",
+  "Scrivi una complicazione e premi <strong>+</strong> per aggiungerla all'elenco e alla cronologia. Spuntala quando è stata usata; ✎ ne modifica il testo e × la elimina. Ne vengono conservate fino a 30.",
 ])}
 <h4>Panoramica eroi</h4>
 ${list([
@@ -575,7 +579,7 @@ ${list(
     "Scegli la modalità di ogni campo.",
     "Scrivi le opzioni in <strong>Opzioni consentite</strong>, una per riga: massimo 20, ciascuna di massimo 80 caratteri, senza ripetizioni.",
     "Oppure apri <strong>Importa una lista</strong>: incolla le opzioni e premi <strong>Aggiungi opzioni incollate</strong>, o scegli un file <code>.txt</code> o <code>.csv</code> in <strong>Importa un file di testo</strong>. Le opzioni importate si aggiungono al riquadro sopra; le ripetizioni vengono saltate.",
-    "Premi <strong>Salva regole personaggio</strong>. Per i giocatori non cambia nulla finché non salvi.",
+    "Premi <strong>Salva regole personaggio</strong>. Per i giocatori non cambia nulla finché non salvi. <strong>Ripristina testo libero</strong> (premilo due volte) riporta ogni campo al testo libero e svuota le liste.",
   ],
   true,
 )}
@@ -590,13 +594,13 @@ ${list([
       title: "PNG e fili del destino (narratore)",
       body: `<h4>PNG</h4>
 ${list([
-  "Compila <strong>Nome</strong> (obbligatorio), <strong>Tratti</strong>, <strong>Motivazione</strong>, <strong>Segreti</strong> e <strong>Stato</strong>, poi premi <strong>Aggiungi PNG</strong>. × elimina un PNG. Ne vengono conservati fino a 50.",
+  "Compila <strong>Nome</strong> (obbligatorio), <strong>Tratti</strong>, <strong>Motivazione</strong>, <strong>Segreti</strong> e <strong>Stato</strong>, poi premi <strong>Aggiungi PNG</strong>. ✎ modifica tutti i campi di un PNG; × lo elimina. Ne vengono conservati fino a 50.",
   "La scheda PNG è mostrata solo nella vista Narratore, ma è salvata nei dati condivisi della stanza: vedi <em>Spazio, privacy e limiti</em>.",
 ])}
 <h4>Fili del destino</h4>
 ${list([
   "Compila <strong>Titolo</strong> (obbligatorio), <strong>Dettagli</strong>, lo stato, <strong>Personaggi collegati</strong> (separati da virgole) e <strong>Scena collegata</strong>, poi premi <strong>Aggiungi filo</strong>.",
-  "Cambia lo stato di un filo (Aperto, In corso, Risolto) dall'elenco sulla sua scheda. × lo elimina. Ne vengono conservati fino a 50.",
+  "Cambia lo stato di un filo (Aperto, In corso, Risolto) dall'elenco sulla sua scheda. ✎ ne modifica tutti i campi; × lo elimina. Ne vengono conservati fino a 50.",
   "I fili non risolti contano come attivi nella console e compaiono come <em>Domande aperte</em> nei riassunti.",
 ])}`,
     },

@@ -27,9 +27,20 @@ export const LIMITS = {
   gmNote: 500,
   activeScene: 120,
   search: 100,
+  recapSummary: 1000,
+  recapLine: 300,
 } as const;
 
 /** Trims and truncates user input to a field's limit. */
 export function clip(value: string, max: number): string {
   return value.trim().slice(0, max);
+}
+
+/** Splits a one-entry-per-line field into trimmed, non-empty entries within the limits. */
+export function clipLines(value: string, maxItems: number, maxLength: number): string[] {
+  return value
+    .split(/\r\n?|\n/)
+    .map((line) => clip(line, maxLength))
+    .filter(Boolean)
+    .slice(0, maxItems);
 }

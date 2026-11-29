@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { DEFAULT_CAMPAIGN, normaliseCampaign } from "../src/campaign.ts";
 import { firstFreeSlot, hiveLinks, moveTrait, SLOTS } from "../src/hive.ts";
-import { clip, LIMITS } from "../src/limits.ts";
+import { clip, clipLines, LIMITS } from "../src/limits.ts";
 import { fitRoomState, metadataBytes, ROOM_METADATA_LIMIT } from "../src/roomStore.ts";
 import { HIVE_SLOT_COUNT, normaliseRoom } from "../src/state.ts";
 import { readLocal, readLocalJson, writeLocal } from "../src/storage.ts";
@@ -19,6 +19,9 @@ import {
 // ---- limits ----------------------------------------------------------------
 assert.equal(clip("  hello  ", 3), "hel");
 assert.ok(Object.values(LIMITS).every((n) => Number.isInteger(n) && n > 0));
+assert.deepEqual(clipLines(" a \r\n\r\n b  \nc\rdddd", 3, 3), ["a", "b", "c"]);
+assert.deepEqual(clipLines("abcdef", 5, 4), ["abcd"]);
+assert.deepEqual(clipLines("  \n  ", 5, 10), []);
 
 // ---- roomStore ---------------------------------------------------------------
 const KEY = "room";

@@ -77,6 +77,11 @@ export function clearDrafts(scope: Element | null): void {
   });
 }
 
+/** Forgets drafts whose field selector starts with the prefix, even if the fields are no longer on screen. */
+export function forgetDraftsWithPrefix(prefix: string): void {
+  for (const key of Array.from(drafts.keys())) if (key.startsWith(prefix)) drafts.delete(key);
+}
+
 export function forgetDraft(el: Element | null): void {
   const key = el && fieldKey(el);
   if (key) drafts.delete(key);

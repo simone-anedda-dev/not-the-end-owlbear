@@ -149,9 +149,11 @@ The same guide is available in the extension's **Help** tab, in English and Ital
 - **Edit a trait**: press ✎ on the hexagon, change the text and press Enter or click elsewhere. Escape cancels. Delete all the text, or choose **— Remove —** from a list, to remove the trait.
 - If the narrator changes the allowed options, traits no longer on a list are kept but outlined, with a warning under the hive.
 
-**Growth journal**: write the **Trait changed** and the **Significant moment**, then press **Record growth**. Each entry is labelled with the session number set by the narrator. The last 50 are kept.
+**Growth journal**: write the **Trait changed** and the **Significant moment**, then press **Record growth**. Each entry is labelled with the session number set by the narrator. The last 50 are kept. On your own sheet, ✎ edits an entry (**Save** or Enter keeps it, **Cancel** or Escape discards) and × deletes it.
 
 **Backup**: your hero is saved in this browser and follows you to every room you open there. **Export hero** downloads it as a `.json` file. On another device, press **Import hero**, choose the file, then press **Replace my hero with "…"** twice to confirm. Importing replaces your whole current hero. See [Files you can import](#files-you-can-import).
+
+**Starting over**: **Reset hero** (pressed twice) clears the whole sheet — name, portrait, traits, misfortunes, states, notes and growth journal. It can't be undone, so export a backup first.
 
 ### Tests and draws
 
@@ -169,30 +171,30 @@ The room has one shared test at a time. Everyone sees it, but only the person wh
 - Once a test is revealed, anyone can share the next one, which replaces it.
 - If the test changes before you reveal, your private draw is discarded and you draw again.
 - Taking a risk (drawing up to 5 tokens) is not automated: play it at the table.
-- **History** lists revealed draws, newest first. The last 20 are kept.
+- **History** lists revealed draws, newest first. The last 20 are kept. The narrator can press **Clear history** twice to delete them all.
 
 ### Session timeline
 
 - Records automatically: tests shared, draws revealed, complications added, misfortunes inflicted, and heroes leaving or returning to the scene.
 - Filter buttons: All, Tests, Draws, Complications, Scene, Notes.
-- Narrator: write an **Event title** (required) and optional details, then press **Add note**. Untick **Visible to players** to hide it from players' view. × deletes one event; **Clear** (pressed twice) deletes them all.
+- Narrator: write an **Event title** (required) and optional details, then press **Add note**. Untick **Visible to players** to hide it from players' view. ✎ edits an event's title, details and visibility; × deletes one event; **Clear** (pressed twice) deletes them all.
 - The last 100 events are kept; when room storage is full, the oldest go first.
 
 ### Campaign Codex
 
 - Everyone can search titles and details and filter by category.
-- Narrator: write a **Title** (required), choose a category (Characters, Locations, Factions, Important items or Session notes), add **Details** and press **Add entry**. Tick **Hidden from players** to keep it out of players' view. × deletes. Up to 50 entries.
+- Narrator: write a **Title** (required), choose a category (Characters, Locations, Factions, Important items or Session notes), add **Details** and press **Add entry**. Tick **Hidden from players** to keep it out of players' view. ✎ edits an entry; × deletes it. Up to 50 entries.
 
 ### Relationships
 
-- Everyone can read the relationship web; only the narrator adds and deletes.
+- Everyone can read the relationship web; only the narrator adds, edits (✎) and deletes (×).
 - Fill in **Character or NPC** and **Related to** (both required) and the kind of bond, set the strength from −3 to +3 with the slider, optionally tick **Hidden from players**, and press **Add relation**. Up to 100.
 
 ### Session recaps
 
 - The narrator presses **Generate recap**; everyone can read the result.
 - A recap records the session number and active scene, the last 5 timeline events visible to players (*Key events*) and every unresolved fate thread (*Outstanding questions*).
-- Recaps can't be edited, so set the session number and scene first. The last 20 are kept.
+- A recap is a snapshot; later changes to the timeline or threads don't update it. The narrator can press ✎ to correct the summary, key events and outstanding questions (one per line), × to delete a recap, or **Clear all** (pressed twice) to delete every recap. The last 20 are kept.
 
 ### Narrator console
 
@@ -201,7 +203,7 @@ Visible only to the room's GM, in Narrator view.
 - **Room storage** shows how much of the room's 16 kB is used by all extensions.
 - **Session** (1–9999) labels growth entries and recaps; **Active scene** appears in recaps. The other boxes count active threads, NPCs and events visible to players.
 - **Test composer**: **Difficulty** (0–8) sets the number of N tokens in the bag, replacing the player's number; **Danger** (1–4) is shown on the test. **Crucial test** marks it as crucial. **Test locked** stops the player changing or clearing it (they can still draw). Press **Update test**. If the bag changes, a private draw already made is discarded. You can also draw and reveal for a player's test from the **Test** tab.
-- **Complications**: the number beside the title is the pool of N tokens you can spend; it grows with every N revealed, and **− N** / **+ N** change it by hand. Write a complication and press **+** to add it to the list and the timeline; tick it when used; × deletes. Up to 30.
+- **Complications**: the number beside the title is the pool of N tokens you can spend; it grows with every N revealed, and **− N** / **+ N** change it by hand; **Reset pool to 0** (pressed twice) empties it. Write a complication and press **+** to add it to the list and the timeline; tick it when used; ✎ edits its text; × deletes. Up to 30.
 - **Party dashboard**: one card per connected person. **Out of scene** logs the change on the timeline. **Misfortune controls** place N tokens on each misfortune with − and +; **Inflict** (once the misfortune has a name) logs it with its tokens and resets them to 0. **Narrator note** is hidden from players' view.
 
 ### Character creation options (narrator)
@@ -217,14 +219,14 @@ At the bottom of the Narrator console, **Character creation options** guide what
 1. Choose the mode for each field.
 2. Write the options in **Allowed options**, one per line: up to 20, at most 80 characters each, no repeats.
 3. Or open **Import a list**: paste options and press **Add pasted options**, or choose a `.txt` / `.csv` file under **Import a text file**. Imported options are added to the box; repeats are skipped.
-4. Press **Save character rules**. Nothing changes for players until you save.
+4. Press **Save character rules**. Nothing changes for players until you save. **Reset to open text** (pressed twice) sets every field back to open text and empties the lists.
 
 Options match regardless of capital letters, and the list's spelling is used. Existing hero entries are never deleted; those not on a restricted list are outlined on the sheet. These options guide the extension's forms; they are not server-side tamper protection.
 
 ### NPCs and fate threads (narrator)
 
-- **NPCs**: fill in **Name** (required), **Traits**, **Motivation**, **Secrets** and **Status**, then press **Add NPC**. Up to 50. The tab is shown only in Narrator view, but it is stored in shared room data (see [Privacy and data](#privacy-and-data)).
-- **Fate threads**: fill in **Thread title** (required), **Details**, the status, **Linked characters** (comma-separated) and **Linked scene**, then press **Add thread**. Change status (Open, In progress, Resolved) from each card's list. Unresolved threads count as active and appear in recaps. Up to 50.
+- **NPCs**: fill in **Name** (required), **Traits**, **Motivation**, **Secrets** and **Status**, then press **Add NPC**. ✎ edits every field; × deletes. Up to 50. The tab is shown only in Narrator view, but it is stored in shared room data (see [Privacy and data](#privacy-and-data)).
+- **Fate threads**: fill in **Thread title** (required), **Details**, the status, **Linked characters** (comma-separated) and **Linked scene**, then press **Add thread**. Change status (Open, In progress, Resolved) from each card's list. Unresolved threads count as active and appear in recaps. ✎ edits every field; × deletes. Up to 50.
 
 ## Files you can import
 
@@ -557,9 +559,11 @@ La stessa guida è disponibile nella scheda **Aiuto** dell'estensione, in italia
 - **Modificare un tratto**: premi ✎ sull'esagono, cambia il testo e premi Invio o clicca altrove. Esc annulla. Cancella tutto il testo, o scegli **— Rimuovi —** da una lista, per eliminare il tratto.
 - Se il narratore cambia le opzioni consentite, i tratti non più in una lista restano ma vengono evidenziati, con un avviso sotto l'alveare.
 
-**Diario di crescita**: scrivi il **Tratto evoluto** e il **Momento significativo**, poi premi **Registra crescita**. Ogni voce riporta il numero di sessione impostato dal narratore. Vengono conservate le ultime 50.
+**Diario di crescita**: scrivi il **Tratto evoluto** e il **Momento significativo**, poi premi **Registra crescita**. Ogni voce riporta il numero di sessione impostato dal narratore. Vengono conservate le ultime 50. Sulla tua scheda, ✎ modifica una voce (**Salva** o Invio conferma, **Annulla** o Esc scarta) e × la elimina.
 
 **Copia di sicurezza**: il tuo eroe è salvato in questo browser e ti segue in ogni stanza che apri lì. **Esporta eroe** lo scarica come file `.json`. Su un altro dispositivo premi **Importa eroe**, scegli il file, poi premi due volte **Sostituisci il mio eroe con "…"** per confermare. L'importazione sostituisce tutto l'eroe attuale. Vedi [File che puoi importare](#file-che-puoi-importare).
+
+**Ricominciare da capo**: **Azzera eroe** (premuto due volte) svuota tutta la scheda — nome, ritratto, tratti, sventure, stati, appunti e diario di crescita. Non si può annullare: esporta prima una copia.
 
 ### Prove ed estrazioni
 
@@ -577,30 +581,30 @@ Nella stanza c'è una sola prova condivisa alla volta. Tutti la vedono, ma solo 
 - Dopo la rivelazione, chiunque può condividere la prova successiva, che sostituisce la precedente.
 - Se la prova cambia prima che tu riveli, l'estrazione privata viene annullata ed estrai di nuovo.
 - Rischiare (estrarre fino a 5 token) non è automatizzato: gestiscilo al tavolo.
-- **Cronologia** elenca le estrazioni rivelate, dalla più recente. Vengono conservate le ultime 20.
+- **Cronologia** elenca le estrazioni rivelate, dalla più recente. Vengono conservate le ultime 20. Il narratore può premere due volte **Svuota cronologia** per eliminarle tutte.
 
 ### Cronologia della sessione
 
 - Registra automaticamente: prove condivise, estrazioni rivelate, complicazioni aggiunte, sventure inflitte ed eroi che escono o rientrano in scena.
 - Filtri: Tutti, Prove, Estrazioni, Complicazioni, Scena, Note.
-- Narratore: scrivi un **Titolo evento** (obbligatorio) e, se vuoi, i dettagli, poi premi **Aggiungi nota**. Togli la spunta da **Visibile ai giocatori** per nasconderla alla loro vista. × elimina un evento; **Svuota** (premuto due volte) li elimina tutti.
+- Narratore: scrivi un **Titolo evento** (obbligatorio) e, se vuoi, i dettagli, poi premi **Aggiungi nota**. Togli la spunta da **Visibile ai giocatori** per nasconderla alla loro vista. ✎ modifica titolo, dettagli e visibilità di un evento; × elimina un evento; **Svuota** (premuto due volte) li elimina tutti.
 - Vengono conservati gli ultimi 100 eventi; quando lo spazio della stanza è pieno, vengono rimossi per primi i più vecchi.
 
 ### Codex della campagna
 
 - Tutti possono cercare in titoli e dettagli e filtrare per categoria.
-- Narratore: scrivi un **Titolo** (obbligatorio), scegli una categoria (Personaggi, Luoghi, Fazioni, Oggetti importanti o Note di sessione), aggiungi i **Dettagli** e premi **Aggiungi voce**. Spunta **Nascosto ai giocatori** per escluderla dalla loro vista. × elimina. Fino a 50 voci.
+- Narratore: scrivi un **Titolo** (obbligatorio), scegli una categoria (Personaggi, Luoghi, Fazioni, Oggetti importanti o Note di sessione), aggiungi i **Dettagli** e premi **Aggiungi voce**. Spunta **Nascosto ai giocatori** per escluderla dalla loro vista. ✎ modifica una voce; × la elimina. Fino a 50 voci.
 
 ### Relazioni
 
-- Tutti possono leggere la rete delle relazioni; solo il narratore aggiunge ed elimina.
+- Tutti possono leggere la rete delle relazioni; solo il narratore aggiunge, modifica (✎) ed elimina (×).
 - Compila **Personaggio o PNG** e **Destinatario** (entrambi obbligatori) e il tipo di legame, imposta l'intensità da −3 a +3 con il cursore, spunta se vuoi **Nascosto ai giocatori** e premi **Aggiungi relazione**. Fino a 100.
 
 ### Riassunti di sessione
 
 - Il narratore preme **Genera riassunto**; tutti possono leggerlo.
 - Un riassunto registra numero di sessione e scena attiva, gli ultimi 5 eventi della cronologia visibili ai giocatori (*Eventi chiave*) e tutti i fili del destino non risolti (*Domande aperte*).
-- I riassunti non si possono modificare: imposta prima sessione e scena. Vengono conservati gli ultimi 20.
+- Un riassunto è un'istantanea: le modifiche successive a cronologia o fili non lo aggiornano. Il narratore può premere ✎ per correggere riassunto, eventi chiave e domande aperte (uno per riga), × per eliminarlo, o **Elimina tutti** (premuto due volte) per cancellarli tutti. Vengono conservati gli ultimi 20.
 
 ### Console del narratore
 
@@ -609,7 +613,7 @@ Visibile solo al GM della stanza, nella vista Narratore.
 - **Spazio della stanza** mostra quanto dei 16 kB della stanza è usato da tutte le estensioni.
 - **Sessione** (1–9999) etichetta voci di crescita e riassunti; **Scena attiva** compare nei riassunti. Gli altri riquadri contano fili attivi, PNG ed eventi visibili ai giocatori.
 - **Compositore della prova**: **Difficoltà** (0–8) imposta il numero di token N nel sacchetto, sostituendo quello del giocatore; **Pericolo** (1–4) è mostrato sulla prova. **Prova cruciale** la segna come cruciale. **Prova bloccata** impedisce al giocatore di modificarla o cancellarla (può comunque estrarre). Premi **Aggiorna prova**. Se il sacchetto cambia, un'estrazione privata già fatta viene annullata. Puoi anche estrarre e rivelare per la prova di un giocatore dalla scheda **Prova**.
-- **Complicazioni**: il numero accanto al titolo è la riserva di token N da spendere; cresce con ogni N rivelato, e **− N** / **+ N** la modificano a mano. Scrivi una complicazione e premi **+** per aggiungerla all'elenco e alla cronologia; spuntala quando è usata; × la elimina. Fino a 30.
+- **Complicazioni**: il numero accanto al titolo è la riserva di token N da spendere; cresce con ogni N rivelato, e **− N** / **+ N** la modificano a mano; **Azzera la riserva** (premuto due volte) la svuota. Scrivi una complicazione e premi **+** per aggiungerla all'elenco e alla cronologia; spuntala quando è usata; ✎ ne modifica il testo; × la elimina. Fino a 30.
 - **Panoramica eroi**: una scheda per ogni persona connessa. **Fuori scena** registra il cambio nella cronologia. **Controlli sventure** collocano token N su ogni sventura con − e +; **Infliggi** (quando la sventura ha un nome) la registra con i suoi token e li riporta a 0. **Nota del narratore** è nascosta alla vista dei giocatori.
 
 ### Opzioni creazione personaggio (narratore)
@@ -625,14 +629,14 @@ In fondo alla console del narratore, **Opzioni creazione personaggio** guidano c
 1. Scegli la modalità di ogni campo.
 2. Scrivi le opzioni in **Opzioni consentite**, una per riga: massimo 20, ciascuna di massimo 80 caratteri, senza ripetizioni.
 3. Oppure apri **Importa una lista**: incolla le opzioni e premi **Aggiungi opzioni incollate**, o scegli un file `.txt` / `.csv` in **Importa un file di testo**. Le opzioni importate si aggiungono al riquadro; le ripetizioni vengono saltate.
-4. Premi **Salva regole personaggio**. Per i giocatori non cambia nulla finché non salvi.
+4. Premi **Salva regole personaggio**. Per i giocatori non cambia nulla finché non salvi. **Ripristina testo libero** (premuto due volte) riporta ogni campo al testo libero e svuota le liste.
 
 Le opzioni corrispondono senza distinguere maiuscole e minuscole, e viene usata la grafia della lista. Le voci già presenti negli eroi non vengono mai eliminate; quelle fuori da una lista ristretta vengono evidenziate sulla scheda. Queste opzioni guidano i moduli dell'estensione; non sono una protezione lato server contro le manomissioni.
 
 ### PNG e fili del destino (narratore)
 
-- **PNG**: compila **Nome** (obbligatorio), **Tratti**, **Motivazione**, **Segreti** e **Stato**, poi premi **Aggiungi PNG**. Fino a 50. La scheda è mostrata solo nella vista Narratore, ma è salvata nei dati condivisi della stanza (vedi [Privacy e dati](#privacy-e-dati)).
-- **Fili del destino**: compila **Titolo** (obbligatorio), **Dettagli**, lo stato, **Personaggi collegati** (separati da virgole) e **Scena collegata**, poi premi **Aggiungi filo**. Cambia lo stato (Aperto, In corso, Risolto) dall'elenco su ogni scheda. I fili non risolti contano come attivi e compaiono nei riassunti. Fino a 50.
+- **PNG**: compila **Nome** (obbligatorio), **Tratti**, **Motivazione**, **Segreti** e **Stato**, poi premi **Aggiungi PNG**. ✎ modifica tutti i campi; × elimina. Fino a 50. La scheda è mostrata solo nella vista Narratore, ma è salvata nei dati condivisi della stanza (vedi [Privacy e dati](#privacy-e-dati)).
+- **Fili del destino**: compila **Titolo** (obbligatorio), **Dettagli**, lo stato, **Personaggi collegati** (separati da virgole) e **Scena collegata**, poi premi **Aggiungi filo**. Cambia lo stato (Aperto, In corso, Risolto) dall'elenco su ogni scheda. I fili non risolti contano come attivi e compaiono nei riassunti. ✎ modifica tutti i campi; × elimina. Fino a 50.
 
 ## File che puoi importare
 
