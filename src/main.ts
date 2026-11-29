@@ -34,6 +34,25 @@ import {
   type Token,
 } from "./state";
 import { readLocal, readLocalJson, removeLocal, writeLocal } from "./storage";
+import {
+  FORMATS,
+  GENRES,
+  PILLARS,
+  SCALES,
+  STORY_LIMITS,
+  STORY_TEXT_FIELDS,
+  blankStory,
+  briefText,
+  formatAverage,
+  hasAnswers,
+  levelLabel,
+  normaliseStory,
+  storyAdvice,
+  storyText,
+  summariseStories,
+  type StoryAnswers,
+  type StoryTextField,
+} from "./story";
 import { canClearTest, canDraw, canShareTest, drawTokens, parseNarratorSettings, parseTestInput } from "./testRules";
 import {
   captureUi,
@@ -56,8 +75,10 @@ import "./themes.css";
 const ROOM_KEY = "com.example.not-the-end/state";
 const CAMPAIGN_KEY = "com.example.not-the-end/campaign";
 const HERO_KEY = "com.example.not-the-end/hero-v2";
+const STORY_KEY = "com.example.not-the-end/story-v1";
 // Browser-only keys.
 const LOCAL_HERO = "nte-mvp-hero-v2";
+const LOCAL_STORY = "nte-story-v1";
 const LOCAL_CAMPAIGN = "nte-mvp-campaign-v1";
 const LANG_KEY = "nte-mvp-language";
 const VIEW_KEY = "nte-mvp-view";
@@ -74,6 +95,10 @@ type ViewMode = "narrator" | "player";
 let language: Language = readLocal(LANG_KEY) === "it" ? "it" : "en";
 let viewMode: ViewMode = readLocal(VIEW_KEY) === "player" ? "player" : "narrator";
 let hero: Hero = normaliseHero(readLocalJson(LOCAL_HERO));
+/** This player's answers to the story questionnaire. */
+let story: StoryAnswers = normaliseStory(readLocalJson(LOCAL_STORY));
+/** Shows the brief as selectable text when the clipboard is unavailable. */
+let briefFallback = false;
 let room: RoomState = normaliseRoom(undefined);
 /** Total room-metadata size as last seen from Owlbear (all keys, all extensions). */
 let roomBytes = 0;
@@ -116,6 +141,7 @@ const now = () => new Date().toISOString();
 const randomIndex = (exclusiveMax: number) => crypto.getRandomValues(new Uint32Array(1))[0] % exclusiveMax;
 const formatDate = (iso: string, options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat(language === "it" ? "it-IT" : "en-GB", options).format(new Date(iso));
+const storyCopy = () => storyText[language];
 const categoryLabel = (category: string) => campaignCopy()[category as CharacterCategory];
 const canNarrate = () => self.role === "GM";
 /** The GM can switch to the player view; permissions still follow the real Owlbear role. */
@@ -138,6 +164,12 @@ function heroOf(playerId: string): Hero {
   if (playerId === self.id || playerId === "local") return hero;
   const player = party.find((p) => p.id === playerId);
   return player ? normaliseHero(player.metadata[HERO_KEY]) : blankHero();
+}
+
+function storyOf(playerId: string): StoryAnswers {
+  if (playerId === self.id || playerId === "local") return story;
+  const player = party.find((p) => p.id === playerId);
+  return player ? normaliseStory(player.metadata[STORY_KEY]) : blankStory();
 }
 
 function displayHero(): Hero {
@@ -221,6 +253,26 @@ async function saveHero(): Promise<void> {
     }
   });
   await heroWrite;
+}
+
+let storyWrite: Promise<void> = Promise.resolve();
+
+/** Saves the questionnaire locally and shares it through player metadata. */
+async function saveStory(): Promise<void> {
+  story.updatedAt = now();
+  writeLocal(LOCAL_STORY, JSON.stringify(story));
+  render();
+  if (!OBR.isAvailable) return;
+  const snapshot = structuredClone(story);
+  storyWrite = storyWrite.then(async () => {
+    try {
+      await OBR.player.setMetadata({ [STORY_KEY]: snapshot });
+    } catch (error) {
+      console.error("Unable to share story answers", error);
+      toastError(storyCopy().saveFailed);
+    }
+  });
+  await storyWrite;
 }
 
 let roomWrite: Promise<unknown> = Promise.resolve();
@@ -326,7 +378,7 @@ function themeControl(): string {
     : `<span class="theme-current">${c.theme}: ${labels[campaign.theme]}</span>`;
 }
 
-const TAB_LABELS = ["hero", "test", "history", "rules", "timeline", "codex", "gm", "npcs", "fates", "relations", "recap", "help"] as const;
+const TAB_LABELS = ["hero", "test", "history", "rules", "timeline", "codex", "gm", "npcs", "fates", "relations", "recap", "story", "help"] as const;
 type TabKey = (typeof TAB_LABELS)[number];
 
 function currentView(): string {
@@ -347,6 +399,8 @@ function currentView(): string {
       return relationsView();
     case "recap":
       return recapView();
+    case "story":
+      return storyView();
     case "npcs":
       return npcView();
     case "fates":
@@ -367,7 +421,7 @@ function render(): void {
   document.documentElement.dataset.theme = campaign.theme;
   if (!narratorView() && NARRATOR_TABS.includes(tab)) tab = "hero";
   if (loaded && privateDraw && (!room.active || room.active.revealed || room.active.testId !== privateDraw.testId)) setPrivateDraw(null);
-  const tabs = ["hero", "test", "history", "rules", "timeline", "codex", "relations", "recap", ...(narratorView() ? NARRATOR_TABS : []), "help"];
+  const tabs = ["hero", "test", "history", "rules", "timeline", "codex", "relations", "recap", "story", ...(narratorView() ? NARRATOR_TABS : []), "help"];
   const langButton = (code: Language, label: string) =>
     `<button type="button" data-lang="${code}" class="${language === code ? "active" : ""}" aria-pressed="${language === code}">${label}</button>`;
   app.innerHTML = `<main class="app ${expanded ? "expanded-mode" : "compact-mode"}">
@@ -813,6 +867,99 @@ function recapView(): string {
     ? `<div class="row">${room.recaps.length ? `<button type="button" id="clear-recaps" class="btn danger">${m().clearRecaps}</button>` : ""}<button type="button" id="generate-recap" class="btn primary">${L("Generate recap", "Genera riassunto")}</button></div>`
     : "";
   return `<section class="card recap-card"><div class="roadmap-heading"><h2>${L("Session Recaps", "Riassunti sessione")}</h2>${actions}</div><div class="recap-list">${entries || `<div class="empty">${L("No recaps generated", "Nessun riassunto generato")}</div>`}</div></section>`;
+}
+
+// ---- Story questionnaire and narrator brief ------------------------------------
+
+function storyView(): string {
+  return narratorView() ? storyBriefView() : storyFormView();
+}
+
+function storyFormView(): string {
+  const c = storyCopy();
+  const s = story;
+  const select = (attr: string, label: string, current: number, levels: readonly string[], none: string) =>
+    `<label class="story-field"><span>${label}</span><select ${attr}><option value="0">${none}</option>${levels.map((level, i) => `<option value="${i + 1}" ${current === i + 1 ? "selected" : ""}>${i + 1} · ${esc(level)}</option>`).join("")}</select></label>`;
+  const genres = GENRES.map(
+    (g) => `<label class="story-chip"><input type="checkbox" data-story-genre="${g}" ${s.genres.includes(g) ? "checked" : ""}> ${c.genres[g]}</label>`,
+  ).join("");
+  const scales = SCALES.map((k) => select(`data-story-scale="${k}"`, c.scales[k].label, s.scales[k], c.scales[k].levels, c.noPreference)).join("");
+  const pillars = PILLARS.map((k) =>
+    select(`data-story-pillar="${k}"`, `${c.pillars[k].label} <small>${c.pillars[k].hint}</small>`, s.pillars[k], c.pillarLevels, c.notAnsweredOption),
+  ).join("");
+  const format = `<label class="story-field"><span>${c.sections.format}</span><select id="story-format"><option value="">${c.noPreference}</option>${FORMATS.map((f) => `<option value="${f}" ${s.format === f ? "selected" : ""}>${c.formats[f]}</option>`).join("")}</select></label>`;
+  const text = (field: StoryTextField) =>
+    `<label class="story-field"><span>${c.fields[field].label}</span><textarea data-story-text="${field}" maxlength="${STORY_LIMITS[field]}" placeholder="${esc(c.fields[field].placeholder)}">${esc(s[field])}</textarea></label>`;
+  const answered = hasAnswers(s);
+  const status = answered ? esc(fill(OBR.isAvailable ? c.updated : c.savedLocal, { time: formatDate(s.updatedAt, { dateStyle: "medium", timeStyle: "short" }) })) : c.notAnswered;
+  const section = (legend: string, body: string, hint = "") =>
+    `<fieldset class="story-section"><legend>${legend}</legend>${hint ? `<p class="muted">${hint}</p>` : ""}${body}</fieldset>`;
+  return `<section class="card story-card"><div class="roadmap-heading"><h2>${c.title}</h2>${answered ? `<button type="button" id="clear-story" class="btn danger">${c.clear}</button>` : ""}</div>
+<p class="story-intro">${c.intro}</p><p class="notice privacy-notice">${c.privacy}</p><p class="story-status">${status}</p>
+${section(c.sections.setting, `<div class="story-chips">${genres}</div>`, c.settingHint)}
+${section(c.sections.feel, `<div class="story-grid">${scales}${format}</div>`)}
+${section(c.sections.pillars, `<div class="story-grid">${pillars}</div>`, c.pillarsHint)}
+${section(c.sections.story, `${text("heroArc")}${text("themes")}${text("inspirations")}`)}
+${section(c.sections.safety, `<div class="story-grid">${text("lines")}${text("veils")}</div>`, c.safetyHint)}
+${section(c.sections.notes, text("notes"))}</section>`;
+}
+
+/** Everyone connected, with display names and questionnaires. */
+function storyResponses(): Array<{ id: string; name: string; story: StoryAnswers }> {
+  const ids = [self.id, ...party.filter((p) => p.id !== self.id).map((p) => p.id)];
+  return ids.map((id, i) => ({ id, name: id === self.id ? hero.name || self.name : playerName(id, i), story: storyOf(id) }));
+}
+
+function storyBriefView(): string {
+  const c = storyCopy();
+  const b = c.brief;
+  const responses = storyResponses();
+  const summary = summariseStories(responses);
+  // The narrator usually has no questionnaire of their own, so they count only once they've answered.
+  const counted = responses.filter((r) => r.id !== self.id || hasAnswers(r.story));
+  const waiting = counted.filter((r) => !hasAnswers(r.story)).map((r) => r.name);
+  const head = `<div class="roadmap-heading"><h2>${b.title}</h2>${summary.respondents ? `<button type="button" id="copy-brief" class="btn primary">${b.copy}</button>` : ""}</div><p class="story-intro">${b.intro}</p>
+<p class="story-status">${esc(fill(b.respondents, { count: summary.respondents, total: counted.length }))}${waiting.length ? ` ${esc(fill(b.waiting, { names: waiting.join(", ") }))}` : ""}</p>`;
+  if (!summary.respondents) return `<section class="card story-card">${head}<div class="empty">${b.none}</div></section>`;
+  const bar = (label: string, amount: number, max: number, detail: string, extra = "") =>
+    `<div class="story-bar"><div class="story-bar-head"><span>${label}${extra}</span><small>${detail}</small></div><div class="story-meter" aria-hidden="true"><i style="width:${Math.round((amount / max) * 100)}%"></i></div></div>`;
+  const genres = summary.genres.map((g) => bar(c.genres[g.genre], g.count, summary.respondents, String(g.count))).join("");
+  const scales = summary.scales
+    .map((s) =>
+      bar(
+        c.scales[s.scale].label,
+        s.average,
+        5,
+        `${esc(levelLabel(c.scales[s.scale].levels, s.average))} · ${fill(b.average, { value: formatAverage(s.average, language), count: s.count })}`,
+        s.split ? ` <b class="story-split">${b.split}</b>` : "",
+      ),
+    )
+    .join("");
+  const formats = summary.formats.map((f) => bar(c.formats[f.format], f.count, summary.respondents, String(f.count))).join("");
+  const pillars = summary.pillars.map((p) => bar(c.pillars[p.pillar].label, p.average, 5, `${formatAverage(p.average, language)}/5`)).join("");
+  const tags = (title: string, items: string[], kind: string) =>
+    items.length ? `<p class="story-tags ${kind}"><b>${title}:</b> ${items.map((v) => `<span>${esc(v)}</span>`).join("")}</p>` : "";
+  const focus = tags(b.focus, summary.pillars.filter((p) => p.average >= 3.5).map((p) => c.pillars[p.pillar].label), "focus");
+  const downplay = tags(b.downplay, summary.pillars.filter((p) => p.average <= 2).map((p) => c.pillars[p.pillar].label), "downplay");
+  const list = (items: string[]) => (items.length ? `<ul>${items.map((v) => `<li>${esc(v)}</li>`).join("")}</ul>` : `<p class="muted">${b.noLines}</p>`);
+  const ideas = responses
+    .filter((r) => hasAnswers(r.story))
+    .map((r) => {
+      const row = (label: string, v: string) => (v.trim() ? `<p><b>${label}:</b> ${esc(v.trim())}</p>` : "");
+      const body = `${row(c.fields.heroArc.label, r.story.heroArc)}${row(c.fields.themes.label, r.story.themes)}${row(c.fields.inspirations.label, r.story.inspirations)}${row(c.fields.notes.label, r.story.notes)}`;
+      if (!body) return "";
+      const thread = r.story.heroArc.trim() ? `<button type="button" class="btn" data-story-thread="${esc(r.id)}">${b.addThread}</button>` : "";
+      return `<article class="story-idea"><h4>${esc(r.name)}</h4>${body}${thread}</article>`;
+    })
+    .join("");
+  const advice = storyAdvice(summary, language);
+  const fallback = briefFallback
+    ? `<label class="story-field story-fallback"><span>${b.copyManual}</span><textarea id="brief-text" readonly>${esc(briefText(summary, language))}</textarea></label>`
+    : "";
+  return `<section class="card story-card story-brief">${head}${fallback}
+${advice.length ? `<section class="story-advice"><h3>${b.suggestions}</h3><ul>${advice.map((a) => `<li>${esc(a)}</li>`).join("")}</ul></section>` : ""}
+<div class="story-brief-grid">${genres ? `<section><h3>${b.setting}</h3>${genres}</section>` : ""}${scales || formats ? `<section><h3>${b.feel}</h3>${scales}${formats ? `<h4>${b.format}</h4>${formats}` : ""}</section>` : ""}${pillars ? `<section><h3>${c.sections.pillars}</h3>${focus}${downplay}${pillars}</section>` : ""}<section class="story-safety"><h3>${b.safety}</h3><h4>${b.linesTitle}</h4>${list(summary.lines)}<h4>${b.veilsTitle}</h4>${list(summary.veils)}</section></div>
+${ideas ? `<section><h3>${b.ideas}</h3><div class="story-ideas">${ideas}</div></section>` : ""}</section>`;
 }
 
 // ---- Narrator console ---------------------------------------------------------
@@ -1529,6 +1676,76 @@ function bindNarratorConsole(): void {
   });
 }
 
+function bindStory(): void {
+  on<HTMLInputElement>("[data-story-genre]", "change", async (el) => {
+    const genre = GENRES.find((g) => g === el.dataset.storyGenre);
+    if (!genre) return;
+    story.genres = GENRES.filter((g) => (g === genre ? el.checked : story.genres.includes(g)));
+    await saveStory();
+  });
+  const level = (el: HTMLSelectElement) => Math.max(0, Math.min(5, Math.trunc(Number(el.value)) || 0));
+  on<HTMLSelectElement>("[data-story-scale]", "change", async (el) => {
+    const scale = SCALES.find((k) => k === el.dataset.storyScale);
+    if (!scale) return;
+    story.scales[scale] = level(el);
+    await saveStory();
+  });
+  on<HTMLSelectElement>("[data-story-pillar]", "change", async (el) => {
+    const pillar = PILLARS.find((k) => k === el.dataset.storyPillar);
+    if (!pillar) return;
+    story.pillars[pillar] = level(el);
+    await saveStory();
+  });
+  on<HTMLSelectElement>("#story-format", "change", async (el) => {
+    story.format = FORMATS.find((f) => f === el.value) ?? "";
+    await saveStory();
+  });
+  on<HTMLTextAreaElement>("[data-story-text]", "change", async (el) => {
+    const field = STORY_TEXT_FIELDS.find((f) => f === el.dataset.storyText);
+    if (!field) return;
+    story[field] = el.value.slice(0, STORY_LIMITS[field]);
+    await saveStory();
+  });
+  const clearStory = document.querySelector<HTMLButtonElement>("#clear-story");
+  if (clearStory) {
+    confirmByRepeat(clearStory, m().confirmClear, async () => {
+      story = blankStory();
+      clearDrafts(document.querySelector(".story-card"));
+      notify(storyCopy().cleared, "info", closeLabel());
+      await saveStory();
+    });
+  }
+  on("#copy-brief", "click", async () => {
+    const text = briefText(summariseStories(storyResponses()), language);
+    try {
+      await navigator.clipboard.writeText(text);
+      notify(storyCopy().brief.copied, "info", closeLabel());
+    } catch {
+      briefFallback = true;
+      render();
+      const area = document.querySelector<HTMLTextAreaElement>("#brief-text");
+      area?.focus();
+      area?.select();
+    }
+  });
+  on<HTMLButtonElement>("[data-story-thread]", "click", async (el) => {
+    if (!canNarrate()) return;
+    const response = storyResponses().find((r) => r.id === el.dataset.storyThread);
+    const arc = response?.story.heroArc.trim();
+    if (!response || !arc) return;
+    const thread: FateThread = {
+      id: uid(),
+      title: clip(fill(storyCopy().brief.threadTitle, { name: response.name }), LIMITS.fateTitle),
+      detail: clip(arc, LIMITS.fateDetail),
+      status: "open",
+      characters: [clip(response.name, 200)],
+      scene: "",
+      updatedAt: now(),
+    };
+    if (await updateRoom((r) => void r.fateThreads.push(thread))) notify(storyCopy().brief.threadAdded, "info", closeLabel());
+  });
+}
+
 function parseEditTarget(raw: string | undefined): { kind: EditKind; id: string } | null {
   const [kind, id] = (raw ?? "").split(":");
   const match = EDIT_KINDS.find((k) => k === kind);
@@ -1713,6 +1930,7 @@ function bind(): void {
   bindTimelineAndCodex();
   bindCampaignTools();
   bindNarratorConsole();
+  bindStory();
   on("#copy-manifest", "click", async (button) => {
     try {
       await navigator.clipboard.writeText(MANIFEST_URL);
@@ -1747,6 +1965,7 @@ document.addEventListener("click", (e) => {
   const tabButton = target.closest<HTMLElement>("[data-tab]");
   if (tabButton?.dataset.tab) {
     tab = tabButton.dataset.tab;
+    briefFallback = false;
     movingTrait = null;
     editingTrait = null;
     editingItem = null;
@@ -1806,6 +2025,10 @@ async function start(): Promise<void> {
     loaded = true;
     if (shared.updatedAt !== ZERO_DATE) hero = shared;
     else await saveHero();
+    // Player metadata lasts only while the player is in the room; re-share the local copy.
+    const sharedStory = normaliseStory(playerMetadata[STORY_KEY]);
+    if (sharedStory.updatedAt !== ZERO_DATE) story = sharedStory;
+    else if (hasAnswers(story)) await saveStory();
     OBR.room.onMetadataChange((metadata) => {
       applyRoomMetadata(metadata);
       render();
@@ -1817,7 +2040,9 @@ async function start(): Promise<void> {
     OBR.player.onChange((player) => {
       const shared = normaliseHero(player.metadata[HERO_KEY]);
       if (shared.updatedAt !== ZERO_DATE) hero = shared;
-      self = { ...self, name: player.name, role: player.role };
+      const sharedStory = normaliseStory(player.metadata[STORY_KEY]);
+      if (sharedStory.updatedAt !== ZERO_DATE) story = sharedStory;
+      self ={ ...self, name: player.name, role: player.role };
       render();
     });
     render();

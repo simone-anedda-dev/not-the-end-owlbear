@@ -88,6 +88,7 @@ Then enable **Not the End Companion** in your room. Players joining the room can
 - NPC manager and fate thread tracker
 - Relationship web
 - Structured session recaps
+- Story questionnaire for players, combined into a story brief for the narrator to outline the sessions
 - Campaign dashboard with active scene, session number, recent events, NPCs, and active fate threads
 
 ### Rules and interface
@@ -195,6 +196,29 @@ The room has one shared test at a time. Everyone sees it, but only the person wh
 - The narrator presses **Generate recap**; everyone can read the result.
 - A recap records the session number and active scene, the last 5 timeline events visible to players (*Key events*) and every unresolved fate thread (*Outstanding questions*).
 - A recap is a snapshot; later changes to the timeline or threads don't update it. The narrator can press ✎ to correct the summary, key events and outstanding questions (one per line), × to delete a recap, or **Clear all** (pressed twice) to delete every recap. The last 20 are kept.
+
+### Story questionnaire
+
+The **Story** tab lets players tell the narrator what kind of story they would like to play; the narrator uses the combined answers as the grounds for outlining the sessions.
+
+As a player:
+
+- Every question is optional. Answers save as you change them (text fields when you leave them) and stay in this browser, so they follow you to every room you open there.
+- **Setting**: tick every kind of setting you'd enjoy, or *Surprise me*.
+- **Feel**: tone (light to dark), pace (slow-burn to fast), who drives the plot (the narrator to the heroes) and format (standalone sessions, a short arc or a long campaign). *No preference* leaves a question out.
+- **What you enjoy**: how much exploration, intrigue and dialogue, action and danger, mystery, personal drama and moral dilemmas you'd like, from *Not for me* to *Essential*.
+- **Your story**: your hero's story, themes to explore, and inspirations.
+- **Lines and veils**: lines are content that must not appear; veils are content that may happen off-screen only. One per line or comma-separated. The narrator sees everyone's lines and veils in one list, without names.
+- **Clear my answers** (pressed twice) empties the questionnaire.
+- Only the narrator's view shows your answers, but they are stored in your shared player data, which anyone in the room could read with browser developer tools.
+
+As narrator (Narrator view), the tab shows the **Story brief**:
+
+- How many people in the room have answered, and who hasn't yet.
+- Votes for each setting and format; the average tone, pace and plot, marked *players disagree* when answers are 3 or more steps apart; the average interest in each kind of scene, with *Focus on* (3.5 or more) and *Keep light* (2 or less).
+- Everyone's lines and veils combined, **Suggestions for the outline** derived from the answers, and each player's hero story, themes, inspirations and notes.
+- **Add as fate thread** creates an open fate thread from a player's hero story. **Copy brief** copies the whole brief as text for your notes.
+- Answers are shared while each player is in the room; a player who answered earlier appears again when they reopen the extension. Switch to Player view to fill in a questionnaire yourself.
 
 ### Narrator console
 
@@ -327,7 +351,7 @@ Used by **Import hero** on the Hero tab. The easiest way to make one is to press
 
 ## Privacy and data
 
-The extension stores hero sheets in Owlbear Rodeo player metadata and all other game state in room metadata. Everyone in the room receives both. Character images are resized and compressed in the browser before being added to a player's shared hero data.
+The extension stores hero sheets and story questionnaire answers in Owlbear Rodeo player metadata and all other game state in room metadata. Everyone in the room receives both. Character images are resized and compressed in the browser before being added to a player's shared hero data.
 
 Entries hidden from players (narrator notes, NPC secrets, hidden timeline notes, and hidden codex or relationship entries) are left out of the players' view only. They are not encrypted, and anyone in the room can read them with browser developer tools. Don't use them for real secrets.
 
@@ -498,6 +522,7 @@ Attiva quindi **Not the End Companion** nella stanza. I giocatori che entrano ne
 - Gestione dei PNG e tracciamento dei fili del destino
 - Rete delle relazioni
 - Riassunti di sessione strutturati
+- Questionario sulla storia per i giocatori, riunito in una sintesi con cui il narratore prepara le sessioni
 - Pannello della campagna con scena attiva, numero di sessione, eventi recenti, PNG e fili del destino attivi
 
 ### Regole e interfaccia
@@ -605,6 +630,29 @@ Nella stanza c'è una sola prova condivisa alla volta. Tutti la vedono, ma solo 
 - Il narratore preme **Genera riassunto**; tutti possono leggerlo.
 - Un riassunto registra numero di sessione e scena attiva, gli ultimi 5 eventi della cronologia visibili ai giocatori (*Eventi chiave*) e tutti i fili del destino non risolti (*Domande aperte*).
 - Un riassunto è un'istantanea: le modifiche successive a cronologia o fili non lo aggiornano. Il narratore può premere ✎ per correggere riassunto, eventi chiave e domande aperte (uno per riga), × per eliminarlo, o **Elimina tutti** (premuto due volte) per cancellarli tutti. Vengono conservati gli ultimi 20.
+
+### Questionario sulla storia
+
+La scheda **Storia** permette ai giocatori di dire al narratore che tipo di storia vorrebbero giocare; il narratore usa le risposte riunite come base per preparare le sessioni.
+
+Come giocatore:
+
+- Ogni domanda è facoltativa. Le risposte vengono salvate mentre le cambi (i campi di testo quando li lasci) e restano in questo browser, quindi ti seguono in ogni stanza che apri lì.
+- **Ambientazione**: spunta tutte le ambientazioni che ti piacerebbero, oppure *Sorprendimi*.
+- **Atmosfera**: tono (da leggero a cupo), ritmo (da lento a rapido), chi guida la trama (dal narratore agli eroi) e formato (sessioni autoconclusive, un breve arco o una lunga campagna). *Nessuna preferenza* esclude la domanda.
+- **Cosa ti piace**: quanta esplorazione, intrigo e dialogo, azione e pericolo, mistero, dramma personale e dilemmi morali vorresti, da *Non fa per me* a *Indispensabile*.
+- **La tua storia**: la storia del tuo eroe, i temi da esplorare e le ispirazioni.
+- **Limiti e veli**: i limiti sono contenuti che non devono comparire; i veli sono contenuti che possono accadere solo fuori scena. Uno per riga o separati da virgole. Il narratore vede limiti e veli di tutti in un'unica lista, senza nomi.
+- **Cancella le mie risposte** (premuto due volte) svuota il questionario.
+- Le tue risposte compaiono solo nella vista del narratore, ma sono salvate nei tuoi dati condivisi di giocatore, che chiunque nella stanza può leggere con gli strumenti per sviluppatori del browser.
+
+Come narratore (vista Narratore), la scheda mostra la **Sintesi per la storia**:
+
+- Quante persone nella stanza hanno risposto e chi manca ancora.
+- I voti per ogni ambientazione e formato; la media di tono, ritmo e trama, segnata con *pareri discordi* quando le risposte distano 3 passi o più; l'interesse medio per ogni tipo di scena, con *Punta su* (3,5 o più) e *Tieni leggero* (2 o meno).
+- Limiti e veli di tutti riuniti, **Suggerimenti per la traccia** ricavati dalle risposte, e storia dell'eroe, temi, ispirazioni e note di ogni giocatore.
+- **Aggiungi come filo del destino** crea un filo del destino aperto dalla storia dell'eroe di un giocatore. **Copia sintesi** copia l'intera sintesi come testo per i tuoi appunti.
+- Le risposte sono condivise mentre ogni giocatore è nella stanza; chi ha risposto in precedenza ricompare quando riapre l'estensione. Passa alla vista Giocatore per compilare tu un questionario.
 
 ### Console del narratore
 
@@ -737,7 +785,7 @@ Si usano con **Importa eroe** nella scheda Eroe. Il modo più semplice per crear
 
 ## Privacy e dati
 
-L'estensione salva le schede eroe nei metadati giocatore di Owlbear Rodeo e tutto il resto dello stato di gioco nei metadati della stanza. Chiunque nella stanza riceve entrambi. Le immagini dei personaggi vengono ridimensionate e compresse nel browser prima di essere aggiunte ai dati condivisi del giocatore.
+L'estensione salva le schede eroe e le risposte al questionario sulla storia nei metadati giocatore di Owlbear Rodeo e tutto il resto dello stato di gioco nei metadati della stanza. Chiunque nella stanza riceve entrambi. Le immagini dei personaggi vengono ridimensionate e compresse nel browser prima di essere aggiunte ai dati condivisi del giocatore.
 
 Le voci nascoste ai giocatori (note del narratore, segreti dei PNG, note della cronologia e voci del codex o delle relazioni nascoste) sono escluse solo dalla vista dei giocatori. Non sono cifrate e chiunque nella stanza può leggerle con gli strumenti per sviluppatori del browser: non usarle per segreti veri.
 

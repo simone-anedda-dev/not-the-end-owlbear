@@ -128,6 +128,7 @@ const en: HelpCopy = {
   quickTitle: "Quick start",
   playerTitle: "As a player",
   player: [
+    "Before the first session, open <strong>Story</strong> and tell the narrator what kind of story you'd like to play.",
     "Open <strong>Hero</strong>. Add a portrait, your hero's name, <em>What I risk for</em>, Resources and Lessons.",
     "Type your archetype in the centre hexagon, then use the field under the hive to add qualities and abilities.",
     "When you face a test, open <strong>Test</strong>, describe what you do, set the tokens and press <strong>Share test</strong>.",
@@ -136,6 +137,7 @@ const en: HelpCopy = {
   ],
   narratorTitle: "As narrator",
   narrator: [
+    "Before the first session, ask the players to fill in the <strong>Story</strong> questionnaire, then read the <strong>Story brief</strong> in the same tab to outline the sessions.",
     "Open <strong>Narrator</strong>. Set the session number and the active scene.",
     "Optional: choose an <strong>Adventure theme</strong> in the header and set up <strong>Character creation options</strong> at the bottom of the console.",
     "When a player shares a test, set its difficulty, danger, crucial and lock options in the <strong>Test composer</strong> and press <strong>Update test</strong>.",
@@ -250,6 +252,32 @@ ${list([
         "A recap records the session number and active scene, the last 5 timeline events visible to players as <em>Key events</em>, and every fate thread not yet resolved as <em>Outstanding questions</em>.",
         "A recap is a snapshot: later changes to the timeline or threads don't update it. The narrator can press ✎ to correct the summary, key events and outstanding questions (one per line), or × to delete a recap. <strong>Clear all</strong> deletes every recap; press it twice to confirm. The last 20 are kept.",
       ])}`,
+    },
+    {
+      key: "story",
+      title: "Story questionnaire",
+      body: `<p>The <strong>Story</strong> tab lets players tell the narrator what kind of story they would like to play. The narrator uses the combined answers as the grounds for outlining the sessions.</p>
+<h4>As a player</h4>
+${list([
+  "Every question is optional. Your answers are saved as you change them (text fields when you leave them) and stay in this browser, so they follow you to every room you open here.",
+  "<strong>Setting</strong>: tick every kind of setting you'd enjoy, or <em>Surprise me</em>.",
+  "<strong>Feel</strong>: choose the tone (light to dark), the pace (slow-burn to fast), who drives the plot (the narrator to the heroes) and the format (standalone sessions, a short arc or a long campaign). <em>No preference</em> leaves a question out.",
+  "<strong>What you enjoy</strong>: for exploration, intrigue and dialogue, action and danger, mystery, personal drama and moral dilemmas, choose how much you'd like, from <em>Not for me</em> to <em>Essential</em>.",
+  "<strong>Your story</strong>: your hero's story, themes you'd like to explore, and inspirations (books, films, series, games).",
+  "<strong>Lines and veils</strong>: lines are content that must not appear in the story; veils are content that may happen, but off-screen. Write one per line or separate them with commas. The narrator sees everyone's lines and veils in one list, without names.",
+  "<strong>Clear my answers</strong> (pressed twice) empties the questionnaire.",
+  "Only the narrator's view shows your answers, but they are stored in your shared player data, which anyone in the room could read with browser developer tools. Don't write anything you need to keep secret.",
+])}
+<h4>As narrator</h4>
+${list([
+  "In Narrator view the tab shows the <strong>Story brief</strong>: how many people in the room have answered and who hasn't yet, and the answers combined.",
+  "<strong>Setting</strong> and <strong>Format</strong> show how many players chose each option. <strong>Feel</strong> shows the average for tone, pace and plot, and marks a question <em>players disagree</em> when answers are 3 or more steps apart.",
+  "<strong>What you enjoy</strong> lists the average interest in each kind of scene, with <em>Focus on</em> (average 3.5 or more) and <em>Keep light</em> (2 or less).",
+  "<strong>Suggestions for the outline</strong> turns the answers into planning advice. <strong>Players' ideas</strong> lists each player's hero story, themes, inspirations and notes.",
+  "<strong>Add as fate thread</strong> creates an open fate thread from a player's hero story, linked to that hero.",
+  "<strong>Copy brief</strong> copies the whole brief as text to paste into your notes. If copying is blocked, the text appears in a box for you to select and copy.",
+  "Answers are shared while each player is in the room. A player who answered in an earlier visit appears again when they reopen the extension. To fill in a questionnaire yourself, switch to Player view.",
+])}`,
     },
     {
       key: "console",
@@ -410,6 +438,7 @@ const it: HelpCopy = {
   quickTitle: "Per iniziare",
   playerTitle: "Come giocatore",
   player: [
+    "Prima della prima sessione, apri <strong>Storia</strong> e racconta al narratore che tipo di storia vorresti giocare.",
     "Apri <strong>Eroe</strong>. Aggiungi un ritratto, il nome dell'eroe, <em>Per cosa rischio</em>, Risorse e Lezioni.",
     "Scrivi l'archetipo nell'esagono centrale, poi usa il campo sotto l'alveare per aggiungere qualità e abilità.",
     "Quando affronti una prova, apri <strong>Prova</strong>, descrivi ciò che fai, imposta i token e premi <strong>Condividi prova</strong>.",
@@ -418,6 +447,7 @@ const it: HelpCopy = {
   ],
   narratorTitle: "Come narratore",
   narrator: [
+    "Prima della prima sessione, chiedi ai giocatori di compilare il questionario <strong>Storia</strong>, poi leggi la <strong>Sintesi per la storia</strong> nella stessa scheda per preparare le sessioni.",
     "Apri <strong>Narratore</strong>. Imposta il numero della sessione e la scena attiva.",
     "Facoltativo: scegli un <strong>Tema dell’avventura</strong> nell'intestazione e configura le <strong>Opzioni creazione personaggio</strong> in fondo alla console.",
     "Quando un giocatore condivide una prova, imposta difficoltà, pericolo, prova cruciale e blocco nel <strong>Compositore della prova</strong> e premi <strong>Aggiorna prova</strong>.",
@@ -532,6 +562,32 @@ ${list([
         "Un riassunto registra numero di sessione e scena attiva, gli ultimi 5 eventi della cronologia visibili ai giocatori come <em>Eventi chiave</em> e tutti i fili del destino non risolti come <em>Domande aperte</em>.",
         "Un riassunto è un'istantanea: le modifiche successive a cronologia o fili non lo aggiornano. Il narratore può premere ✎ per correggere riassunto, eventi chiave e domande aperte (uno per riga), o × per eliminarlo. <strong>Elimina tutti</strong> cancella ogni riassunto; premilo due volte per confermare. Vengono conservati gli ultimi 20.",
       ])}`,
+    },
+    {
+      key: "story",
+      title: "Questionario sulla storia",
+      body: `<p>La scheda <strong>Storia</strong> permette ai giocatori di dire al narratore che tipo di storia vorrebbero giocare. Il narratore usa le risposte riunite come base per preparare le sessioni.</p>
+<h4>Come giocatore</h4>
+${list([
+  "Ogni domanda è facoltativa. Le risposte vengono salvate mentre le cambi (i campi di testo quando li lasci) e restano in questo browser, quindi ti seguono in ogni stanza che apri qui.",
+  "<strong>Ambientazione</strong>: spunta tutte le ambientazioni che ti piacerebbero, oppure <em>Sorprendimi</em>.",
+  "<strong>Atmosfera</strong>: scegli il tono (da leggero a cupo), il ritmo (da lento a rapido), chi guida la trama (dal narratore agli eroi) e il formato (sessioni autoconclusive, un breve arco o una lunga campagna). <em>Nessuna preferenza</em> esclude la domanda.",
+  "<strong>Cosa ti piace</strong>: per esplorazione, intrigo e dialogo, azione e pericolo, mistero, dramma personale e dilemmi morali, scegli quanto ne vorresti, da <em>Non fa per me</em> a <em>Indispensabile</em>.",
+  "<strong>La tua storia</strong>: la storia del tuo eroe, i temi che vorresti esplorare e le ispirazioni (libri, film, serie, giochi).",
+  "<strong>Limiti e veli</strong>: i limiti sono contenuti che non devono comparire nella storia; i veli sono contenuti che possono accadere, ma fuori scena. Scrivine uno per riga o separali con virgole. Il narratore vede limiti e veli di tutti in un'unica lista, senza nomi.",
+  "<strong>Cancella le mie risposte</strong> (premuto due volte) svuota il questionario.",
+  "Le tue risposte compaiono solo nella vista del narratore, ma sono salvate nei tuoi dati condivisi di giocatore, che chiunque nella stanza può leggere con gli strumenti per sviluppatori del browser. Non scrivere nulla che debba restare segreto.",
+])}
+<h4>Come narratore</h4>
+${list([
+  "Nella vista Narratore la scheda mostra la <strong>Sintesi per la storia</strong>: quante persone nella stanza hanno risposto, chi manca ancora e le risposte riunite.",
+  "<strong>Ambientazione</strong> e <strong>Formato</strong> mostrano quanti giocatori hanno scelto ogni opzione. <strong>Atmosfera</strong> mostra la media di tono, ritmo e trama, e segna una domanda con <em>pareri discordi</em> quando le risposte distano 3 passi o più.",
+  "<strong>Cosa ti piace</strong> elenca l'interesse medio per ogni tipo di scena, con <em>Punta su</em> (media 3,5 o più) e <em>Tieni leggero</em> (2 o meno).",
+  "<strong>Suggerimenti per la traccia</strong> trasforma le risposte in consigli di preparazione. <strong>Idee dei giocatori</strong> elenca storia dell'eroe, temi, ispirazioni e note di ogni giocatore.",
+  "<strong>Aggiungi come filo del destino</strong> crea un filo del destino aperto dalla storia dell'eroe di un giocatore, collegato a quell'eroe.",
+  "<strong>Copia sintesi</strong> copia l'intera sintesi come testo da incollare nei tuoi appunti. Se la copia è bloccata, il testo compare in un riquadro da selezionare e copiare.",
+  "Le risposte sono condivise mentre ogni giocatore è nella stanza. Chi ha risposto in una visita precedente ricompare quando riapre l'estensione. Per compilare tu un questionario, passa alla vista Giocatore.",
+])}`,
     },
     {
       key: "console",
