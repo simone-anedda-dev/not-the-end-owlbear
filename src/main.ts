@@ -11,7 +11,8 @@ import {
   type CharacterCategory,
   type CharacterRule,
 } from "./campaign";
-import { helpView, rulesView } from "./content";
+import { rulesView } from "./content";
+import { helpView } from "./help";
 import { firstFreeSlot, hiveLinks, moveTrait, SLOTS, type SlotKind } from "./hive";
 import { campaignText, fill, messages, ui, type Language } from "./i18n";
 import { clip, LIMITS } from "./limits";
