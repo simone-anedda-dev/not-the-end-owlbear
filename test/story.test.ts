@@ -103,3 +103,28 @@ assert.ok(briefText(none, "it").includes("Nessuno indicato."));
 
 // Averages use the language's decimal separator.
 assert.ok(briefText(summary, "it").includes("- Tono: Cupo e crudo (media 4,5 su 2)"));
+
+// Room archive: answers survive the player leaving, compactly and safely.
+{
+  const { compactStory, compactStoryArchive, newerStory, normaliseStoryArchive, STORY_ARCHIVE_MAX } = await import("../src/story.ts");
+  const answered = { ...blankStory(), genres: ["noir" as const], scales: { tone: 4, pace: 0, agency: 0 }, lines: "spiders", updatedAt: "2026-01-02T00:00:00.000Z" };
+  // Compaction drops unanswered fields and round-trips through the normaliser.
+  assert.deepEqual(compactStory(answered), { updatedAt: answered.updatedAt, genres: ["noir"], scales: { tone: 4 }, lines: "spiders" });
+  assert.deepEqual(normaliseStory(compactStory(answered)), answered);
+  const archive = normaliseStoryArchive({
+    "player-1": { name: "Ada", story: compactStory(answered) },
+    "bad id!": { name: "X", story: compactStory(answered) },
+    "player-2": { name: "Bo", story: {} }, // nothing answered: dropped
+    "player-3": "junk",
+  });
+  assert.deepEqual(Object.keys(archive), ["player-1"]);
+  assert.deepEqual(archive["player-1"], { name: "Ada", story: answered });
+  assert.deepEqual(normaliseStoryArchive(compactStoryArchive(archive)), archive);
+  const many = Object.fromEntries(Array.from({ length: STORY_ARCHIVE_MAX + 10 }, (_, i) => [`p${i}`, { name: "N", story: compactStory(answered) }]));
+  assert.equal(Object.keys(normaliseStoryArchive(many)).length, STORY_ARCHIVE_MAX);
+  // The more recent copy wins; ties keep the first.
+  const later = { ...answered, updatedAt: "2026-02-01T00:00:00.000Z" };
+  assert.equal(newerStory(answered, later), later);
+  assert.equal(newerStory(later, answered), later);
+  assert.equal(newerStory(blankStory(), answered), answered);
+}

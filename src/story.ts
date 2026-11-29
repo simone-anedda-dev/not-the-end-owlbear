@@ -3,7 +3,7 @@
 // any client can write, so they are normalised here before use. Keep this module free
 // of DOM and SDK imports so it can be tested in Node.
 import type { Language } from "./i18n.ts";
-import { asArray, asDate, asInt, asOneOf, asRecord, asText, ZERO_DATE } from "./sanitize.ts";
+import { asArray, asDate, asInt, asOneOf, asRecord, asText, isSafeId, ZERO_DATE } from "./sanitize.ts";
 
 export const GENRES = ["fantasy", "sci-fi", "horror", "noir", "historical", "post-apocalyptic", "contemporary", "surprise"] as const;
 export type Genre = (typeof GENRES)[number];
@@ -73,6 +73,53 @@ export function hasAnswers(story: StoryAnswers): boolean {
     story.format !== "" ||
     STORY_TEXT_FIELDS.some((f) => story[f].trim() !== "")
   );
+}
+
+// ---- Room archive -------------------------------------------------------------
+// Player metadata is deleted by Owlbear when a player leaves, so each player also keeps
+// a copy of their answers in room metadata. Room metadata is limited to 16 kB for the
+// whole room, so archived answers leave out unanswered fields.
+
+export const STORY_NAME_LIMIT = 80;
+/** Upper bound on archived players, so tampered metadata cannot grow without limit. */
+export const STORY_ARCHIVE_MAX = 24;
+
+export type ArchivedStory = { name: string; story: StoryAnswers };
+export type StoryArchive = Record<string, ArchivedStory>;
+
+/** Drops unanswered fields; normaliseStory restores them on the way back in. */
+export function compactStory(story: StoryAnswers): Record<string, unknown> {
+  const out: Record<string, unknown> = { updatedAt: story.updatedAt };
+  if (story.genres.length) out.genres = story.genres;
+  const scales = Object.fromEntries(SCALES.filter((k) => story.scales[k] > 0).map((k) => [k, story.scales[k]]));
+  if (Object.keys(scales).length) out.scales = scales;
+  const pillars = Object.fromEntries(PILLARS.filter((k) => story.pillars[k] > 0).map((k) => [k, story.pillars[k]]));
+  if (Object.keys(pillars).length) out.pillars = pillars;
+  if (story.format) out.format = story.format;
+  for (const field of STORY_TEXT_FIELDS) if (story[field].trim()) out[field] = story[field];
+  return out;
+}
+
+export function normaliseStoryArchive(value: unknown): StoryArchive {
+  const x = asRecord(value) ?? {};
+  const archive: StoryArchive = {};
+  for (const [id, entry] of Object.entries(x).slice(0, STORY_ARCHIVE_MAX)) {
+    const e = asRecord(entry);
+    if (!isSafeId(id) || !e) continue;
+    const story = normaliseStory(e.story);
+    if (hasAnswers(story)) archive[id] = { name: asText(e.name, STORY_NAME_LIMIT), story };
+  }
+  return archive;
+}
+
+/** The archive as written to room metadata. */
+export function compactStoryArchive(archive: StoryArchive): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(archive).map(([id, e]) => [id, { name: e.name, story: compactStory(e.story) }]));
+}
+
+/** The more recently updated of two copies of the same player's answers. */
+export function newerStory(a: StoryAnswers, b: StoryAnswers): StoryAnswers {
+  return Date.parse(b.updatedAt) > Date.parse(a.updatedAt) ? b : a;
 }
 
 // ---- Narrator brief -----------------------------------------------------------
@@ -158,6 +205,7 @@ type StoryCopy = {
   clear: string;
   cleared: string;
   saveFailed: string;
+  archiveFull: string;
   noPreference: string;
   notAnsweredOption: string;
   sections: { setting: string; feel: string; pillars: string; format: string; story: string; safety: string; notes: string };
@@ -195,6 +243,10 @@ type StoryCopy = {
     threadAdded: string;
     threadTitle: string;
     average: string;
+    away: string;
+    saved: string;
+    forget: string;
+    forgotten: string;
   };
   advice: {
     focus: string;
@@ -217,13 +269,14 @@ export const storyText: Record<Language, StoryCopy> = {
     tab: "Story",
     title: "Story questionnaire",
     intro: "Tell the narrator what kind of story you'd like to play. They use the answers to plan the sessions. Every answer is optional and you can change it at any time; changes are saved as you make them.",
-    privacy: "Only the narrator's view shows your answers. They are stored in your shared player data, which anyone in the room could read with browser developer tools, so don't write anything you need to keep secret.",
+    privacy: "Only the narrator's view shows your answers. They are stored in the room's shared data, which anyone in the room could read with browser developer tools, so don't write anything you need to keep secret. They stay in the room after you leave until you clear them or the narrator removes them.",
     notAnswered: "Not answered yet.",
     updated: "Shared with the narrator · updated {time}",
     savedLocal: "Saved in this browser · updated {time}",
     clear: "Clear my answers",
     cleared: "Your answers were cleared.",
     saveFailed: "Your answers couldn't be shared with the room. They are still saved in this browser; try again later.",
+    archiveFull: "The room's storage is full, so your answers are shared only while you are in the room. Ask the narrator to free some space (for example, remove answers from players who have left).",
     noPreference: "No preference",
     notAnsweredOption: "—",
     sections: { setting: "Setting", feel: "Feel", pillars: "What you enjoy", format: "Format", story: "Your story", safety: "Lines and veils", notes: "Anything else" },
@@ -265,7 +318,7 @@ export const storyText: Record<Language, StoryCopy> = {
     },
     brief: {
       title: "Story brief",
-      intro: "Players' answers to the Story questionnaire, combined. Use them as the grounds for outlining the sessions. A player's answers appear while they are in the room. Switch to Player view to fill in your own questionnaire.",
+      intro: "Players' answers to the Story questionnaire, combined. Use them as the grounds for outlining the sessions. Answers stay in the room after a player leaves. Switch to Player view to fill in your own questionnaire.",
       respondents: "{count} of {total} people in the room have answered.",
       waiting: "Still to answer: {names}.",
       none: "No answers yet. Ask the players to open the Story tab and fill in the questionnaire.",
@@ -287,6 +340,10 @@ export const storyText: Record<Language, StoryCopy> = {
       addThread: "Add as fate thread",
       threadAdded: "Fate thread added.",
       threadTitle: "{name}'s story",
+      away: "{name} (not in the room)",
+      saved: "Saved answers from players who aren't in the room:",
+      forget: "Remove",
+      forgotten: "Answers removed from the room.",
       average: "average {value} from {count}",
     },
     advice: {
@@ -312,13 +369,14 @@ export const storyText: Record<Language, StoryCopy> = {
     tab: "Storia",
     title: "Questionario sulla storia",
     intro: "Racconta al narratore che tipo di storia ti piacerebbe giocare. Userà le risposte per preparare le sessioni. Ogni risposta è facoltativa e puoi cambiarla quando vuoi; le modifiche vengono salvate subito.",
-    privacy: "Le tue risposte compaiono solo nella vista del narratore. Sono salvate nei tuoi dati condivisi di giocatore, che chiunque nella stanza può leggere con gli strumenti per sviluppatori del browser: non scrivere nulla che debba restare segreto.",
+    privacy: "Le tue risposte compaiono solo nella vista del narratore. Sono salvate nei dati condivisi della stanza, che chiunque nella stanza può leggere con gli strumenti per sviluppatori del browser: non scrivere nulla che debba restare segreto. Restano nella stanza anche dopo che esci, finché non le cancelli tu o non le rimuove il narratore.",
     notAnswered: "Non hai ancora risposto.",
     updated: "Condiviso con il narratore · aggiornato {time}",
     savedLocal: "Salvato in questo browser · aggiornato {time}",
     clear: "Cancella le mie risposte",
     cleared: "Le tue risposte sono state cancellate.",
     saveFailed: "Non è stato possibile condividere le risposte con la stanza. Sono ancora salvate in questo browser; riprova più tardi.",
+    archiveFull: "Lo spazio della stanza è esaurito: le tue risposte sono condivise solo finché sei nella stanza. Chiedi al narratore di liberare spazio (per esempio rimuovendo le risposte di giocatori che sono usciti).",
     noPreference: "Nessuna preferenza",
     notAnsweredOption: "—",
     sections: { setting: "Ambientazione", feel: "Atmosfera", pillars: "Cosa ti piace", format: "Formato", story: "La tua storia", safety: "Limiti e veli", notes: "Altro" },
@@ -360,7 +418,7 @@ export const storyText: Record<Language, StoryCopy> = {
     },
     brief: {
       title: "Sintesi per la storia",
-      intro: "Le risposte dei giocatori al questionario Storia, riunite. Usale come base per preparare le sessioni. Le risposte di un giocatore compaiono mentre è nella stanza. Passa alla vista Giocatore per compilare il tuo questionario.",
+      intro: "Le risposte dei giocatori al questionario Storia, riunite. Usale come base per preparare le sessioni. Le risposte restano nella stanza anche dopo che un giocatore esce. Passa alla vista Giocatore per compilare il tuo questionario.",
       respondents: "Hanno risposto {count} persone su {total} nella stanza.",
       waiting: "Devono ancora rispondere: {names}.",
       none: "Nessuna risposta per ora. Chiedi ai giocatori di aprire la scheda Storia e compilare il questionario.",
@@ -382,6 +440,10 @@ export const storyText: Record<Language, StoryCopy> = {
       addThread: "Aggiungi come filo del destino",
       threadAdded: "Filo del destino aggiunto.",
       threadTitle: "La storia di {name}",
+      away: "{name} (non è nella stanza)",
+      saved: "Risposte salvate di giocatori che non sono nella stanza:",
+      forget: "Rimuovi",
+      forgotten: "Risposte rimosse dalla stanza.",
       average: "media {value} su {count}",
     },
     advice: {

@@ -42,6 +42,10 @@ import {
   STORY_LIMITS,
   STORY_TEXT_FIELDS,
   blankStory,
+  compactStoryArchive,
+  newerStory,
+  normaliseStoryArchive,
+  STORY_NAME_LIMIT,
   briefText,
   formatAverage,
   hasAnswers,
@@ -51,6 +55,7 @@ import {
   storyText,
   summariseStories,
   type StoryAnswers,
+  type StoryArchive,
   type StoryTextField,
 } from "./story";
 import { canClearTest, canDraw, canShareTest, drawTokens, parseNarratorSettings, parseTestInput } from "./testRules";
@@ -76,9 +81,13 @@ const ROOM_KEY = "com.example.not-the-end/state";
 const CAMPAIGN_KEY = "com.example.not-the-end/campaign";
 const HERO_KEY = "com.example.not-the-end/hero-v2";
 const STORY_KEY = "com.example.not-the-end/story-v1";
+/** Room-level copy of every player's story answers, kept after they leave. */
+const STORY_ARCHIVE_KEY = "com.example.not-the-end/stories-v1";
 // Browser-only keys.
 const LOCAL_HERO = "nte-mvp-hero-v2";
 const LOCAL_STORY = "nte-story-v1";
+/** Player id this browser last archived answers under, so a stale entry can be replaced. */
+const LOCAL_STORY_ARCHIVE_ID = "nte-story-archive-id";
 const LOCAL_CAMPAIGN = "nte-mvp-campaign-v1";
 const LANG_KEY = "nte-mvp-language";
 const VIEW_KEY = "nte-mvp-view";
@@ -97,6 +106,10 @@ let viewMode: ViewMode = readLocal(VIEW_KEY) === "player" ? "player" : "narrator
 let hero: Hero = normaliseHero(readLocalJson(LOCAL_HERO));
 /** This player's answers to the story questionnaire. */
 let story: StoryAnswers = normaliseStory(readLocalJson(LOCAL_STORY));
+/** Story answers kept in room metadata, by player id. */
+let storyArchive: StoryArchive = {};
+/** The room-full warning for story answers is shown once per session. */
+let archiveFullWarned = false;
 /** Shows the brief as selectable text when the clipboard is unavailable. */
 let briefFallback = false;
 let room: RoomState = normaliseRoom(undefined);
@@ -168,8 +181,9 @@ function heroOf(playerId: string): Hero {
 
 function storyOf(playerId: string): StoryAnswers {
   if (playerId === self.id || playerId === "local") return story;
+  const archived = storyArchive[playerId]?.story ?? blankStory();
   const player = party.find((p) => p.id === playerId);
-  return player ? normaliseStory(player.metadata[STORY_KEY]) : blankStory();
+  return player ? newerStory(normaliseStory(player.metadata[STORY_KEY]), archived) : archived;
 }
 
 function displayHero(): Hero {
@@ -257,9 +271,12 @@ async function saveHero(): Promise<void> {
 
 let storyWrite: Promise<void> = Promise.resolve();
 
-/** Saves the questionnaire locally and shares it through player metadata. */
-async function saveStory(): Promise<void> {
-  story.updatedAt = now();
+/**
+ * Saves the questionnaire locally and shares it through player metadata (live updates)
+ * and the room's story archive (kept after the player leaves).
+ */
+async function saveStory(touch = true): Promise<void> {
+  if (touch) story.updatedAt = now();
   writeLocal(LOCAL_STORY, JSON.stringify(story));
   render();
   if (!OBR.isAvailable) return;
@@ -272,7 +289,56 @@ async function saveStory(): Promise<void> {
       toastError(storyCopy().saveFailed);
     }
   });
-  await storyWrite;
+  await Promise.all([storyWrite, archiveOwnStory(snapshot)]);
+}
+
+/** Writes this player's answers to the room archive, or removes them once cleared. */
+async function archiveOwnStory(snapshot: StoryAnswers): Promise<void> {
+  if (!loaded) return;
+  const previousId = readLocal(LOCAL_STORY_ARCHIVE_ID);
+  const name = clip(hero.name || self.name, STORY_NAME_LIMIT);
+  const result = await updateStoryArchive((archive) => {
+    if (previousId && previousId !== self.id) delete archive[previousId];
+    if (hasAnswers(snapshot)) archive[self.id] = { name, story: snapshot };
+    else delete archive[self.id];
+  });
+  if (result === "saved" || result === "unchanged") writeLocal(LOCAL_STORY_ARCHIVE_ID, self.id);
+  if (result === "full" && !archiveFullWarned) {
+    archiveFullWarned = true;
+    toastError(storyCopy().archiveFull);
+  }
+}
+
+type ArchiveResult = "saved" | "unchanged" | "full" | "failed";
+
+/** Applies a change to the latest story archive in room metadata, queued with other room writes. */
+function updateStoryArchive(change: (archive: StoryArchive) => void): Promise<ArchiveResult> {
+  const run = async (): Promise<ArchiveResult> => {
+    try {
+      const metadata = await OBR.room.getMetadata();
+      const current = normaliseStoryArchive(metadata[STORY_ARCHIVE_KEY]);
+      const draft = structuredClone(current);
+      change(draft);
+      const before = JSON.stringify(compactStoryArchive(current));
+      const next = compactStoryArchive(draft);
+      const after = JSON.stringify(next);
+      if (after === before) return "unchanged";
+      const bytes = metadataBytes({ ...metadata, [STORY_ARCHIVE_KEY]: next });
+      // Shrinking writes (clearing, removing) are always allowed, even in a full room.
+      if (after.length > before.length && bytes > ROOM_METADATA_LIMIT) return "full";
+      await OBR.room.setMetadata({ [STORY_ARCHIVE_KEY]: next });
+      storyArchive = normaliseStoryArchive(next);
+      roomBytes = bytes;
+      render();
+      return "saved";
+    } catch (error) {
+      console.error("Unable to save story answers to the room", error);
+      return "failed";
+    }
+  };
+  const result = roomWrite.then(run, run);
+  roomWrite = result;
+  return result;
 }
 
 let roomWrite: Promise<unknown> = Promise.resolve();
@@ -350,6 +416,7 @@ async function saveCampaign(next: CampaignConfig): Promise<void> {
 function applyRoomMetadata(metadata: Record<string, unknown>): void {
   room = normaliseRoom(metadata[ROOM_KEY]);
   campaign = normaliseCampaign(metadata[CAMPAIGN_KEY]);
+  storyArchive = normaliseStoryArchive(metadata[STORY_ARCHIVE_KEY]);
   roomBytes = metadataBytes(metadata);
 }
 
@@ -904,10 +971,16 @@ ${section(c.sections.safety, `<div class="story-grid">${text("lines")}${text("ve
 ${section(c.sections.notes, text("notes"))}</section>`;
 }
 
-/** Everyone connected, with display names and questionnaires. */
-function storyResponses(): Array<{ id: string; name: string; story: StoryAnswers }> {
+type StoryResponseRow = { id: string; name: string; story: StoryAnswers; away: boolean };
+
+/** Everyone connected, then players who have left but whose answers are kept in the room. */
+function storyResponses(): StoryResponseRow[] {
   const ids = [self.id, ...party.filter((p) => p.id !== self.id).map((p) => p.id)];
-  return ids.map((id, i) => ({ id, name: id === self.id ? hero.name || self.name : playerName(id, i), story: storyOf(id) }));
+  const present = ids.map((id, i) => ({ id, name: id === self.id ? hero.name || self.name : playerName(id, i), story: storyOf(id), away: false }));
+  const away = Object.entries(storyArchive)
+    .filter(([id]) => !ids.includes(id))
+    .map(([id, e], i) => ({ id, name: e.name || playerName(id, ids.length + i), story: e.story, away: true }));
+  return [...present, ...away];
 }
 
 function storyBriefView(): string {
@@ -916,10 +989,15 @@ function storyBriefView(): string {
   const responses = storyResponses();
   const summary = summariseStories(responses);
   // The narrator usually has no questionnaire of their own, so they count only once they've answered.
-  const counted = responses.filter((r) => r.id !== self.id || hasAnswers(r.story));
+  const counted = responses.filter((r) => !r.away && (r.id !== self.id || hasAnswers(r.story)));
+  const answeredHere = counted.filter((r) => hasAnswers(r.story)).length;
   const waiting = counted.filter((r) => !hasAnswers(r.story)).map((r) => r.name);
+  const away = responses.filter((r) => r.away);
+  const saved = away.length
+    ? `<p class="story-status">${b.saved} ${away.map((r) => `<span class="story-away">${esc(r.name)} <button type="button" class="link-button" data-story-forget="${esc(r.id)}">${b.forget}</button></span>`).join(" · ")}</p>`
+    : "";
   const head = `<div class="roadmap-heading"><h2>${b.title}</h2>${summary.respondents ? `<button type="button" id="copy-brief" class="btn primary">${b.copy}</button>` : ""}</div><p class="story-intro">${b.intro}</p>
-<p class="story-status">${esc(fill(b.respondents, { count: summary.respondents, total: counted.length }))}${waiting.length ? ` ${esc(fill(b.waiting, { names: waiting.join(", ") }))}` : ""}</p>`;
+<p class="story-status">${esc(fill(b.respondents, { count: answeredHere, total: counted.length }))}${waiting.length ? ` ${esc(fill(b.waiting, { names: waiting.join(", ") }))}` : ""}</p>${saved}`;
   if (!summary.respondents) return `<section class="card story-card">${head}<div class="empty">${b.none}</div></section>`;
   const bar = (label: string, amount: number, max: number, detail: string, extra = "") =>
     `<div class="story-bar"><div class="story-bar-head"><span>${label}${extra}</span><small>${detail}</small></div><div class="story-meter" aria-hidden="true"><i style="width:${Math.round((amount / max) * 100)}%"></i></div></div>`;
@@ -949,7 +1027,7 @@ function storyBriefView(): string {
       const body = `${row(c.fields.heroArc.label, r.story.heroArc)}${row(c.fields.themes.label, r.story.themes)}${row(c.fields.inspirations.label, r.story.inspirations)}${row(c.fields.notes.label, r.story.notes)}`;
       if (!body) return "";
       const thread = r.story.heroArc.trim() ? `<button type="button" class="btn" data-story-thread="${esc(r.id)}">${b.addThread}</button>` : "";
-      return `<article class="story-idea"><h4>${esc(r.name)}</h4>${body}${thread}</article>`;
+      return `<article class="story-idea"><h4>${esc(r.away ? fill(b.away, { name: r.name }) : r.name)}</h4>${body}${thread}</article>`;
     })
     .join("");
   const advice = storyAdvice(summary, language);
@@ -1728,6 +1806,13 @@ function bindStory(): void {
       area?.select();
     }
   });
+  on<HTMLButtonElement>("[data-story-forget]", "click", async (el) => {
+    const id = el.dataset.storyForget;
+    if (!canNarrate() || !OBR.isAvailable || !id || party.some((p) => p.id === id)) return;
+    const result = await updateStoryArchive((archive) => void delete archive[id]);
+    if (result === "saved") notify(storyCopy().brief.forgotten, "info", closeLabel());
+    else if (result === "failed") toastError(m().saveFailed);
+  });
   on<HTMLButtonElement>("[data-story-thread]", "click", async (el) => {
     if (!canNarrate()) return;
     const response = storyResponses().find((r) => r.id === el.dataset.storyThread);
@@ -2028,7 +2113,13 @@ async function start(): Promise<void> {
     // Player metadata lasts only while the player is in the room; re-share the local copy.
     const sharedStory = normaliseStory(playerMetadata[STORY_KEY]);
     if (sharedStory.updatedAt !== ZERO_DATE) story = sharedStory;
-    else if (hasAnswers(story)) await saveStory();
+    // The room keeps answers after a player leaves; use them if they are newer
+    // (for example, answered earlier from another browser).
+    const archivedStory = storyArchive[self.id]?.story;
+    if (archivedStory) story = newerStory(story, archivedStory);
+    const archiveStale = hasAnswers(story) && (!archivedStory || Date.parse(story.updatedAt) > Date.parse(archivedStory.updatedAt));
+    const playerStale = hasAnswers(story) && story.updatedAt !== sharedStory.updatedAt;
+    if (archiveStale || playerStale) await saveStory(false);
     OBR.room.onMetadataChange((metadata) => {
       applyRoomMetadata(metadata);
       render();
