@@ -739,3 +739,10 @@ body {
 .compact-mode .sheet-switch {
   top: 0;
 }
+/* Rulebook hive at 360 px: scale it down so the outer abilities are not clipped. */
+@media (max-width: 380px) {
+  .compact-mode .hive-board {
+    transform: scale(0.6);
+    margin-bottom: -224px;
+  }
+}

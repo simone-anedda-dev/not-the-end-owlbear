@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 import { DEFAULT_CAMPAIGN, normaliseCampaign } from "../src/campaign.ts";
-import { firstFreeSlot, moveTrait, SLOTS } from "../src/hive.ts";
+import { firstFreeSlot, hiveLinks, moveTrait, SLOTS } from "../src/hive.ts";
 import { clip, LIMITS } from "../src/limits.ts";
 import { fitRoomState, metadataBytes, ROOM_METADATA_LIMIT } from "../src/roomStore.ts";
 import { HIVE_SLOT_COUNT, normaliseRoom } from "../src/state.ts";
@@ -109,6 +109,14 @@ for (let run = 0; run < 200; run++) {
 
 // ---- hive ------------------------------------------------------------------
 assert.equal(SLOTS.length, HIVE_SLOT_COUNT, "state.ts slot count matches the layout");
+assert.equal(SLOTS.filter((slot) => slot.kind === "quality").length, 6, "rulebook: 6 qualities around the archetype");
+assert.equal(SLOTS.filter((slot) => slot.kind === "ability").length, 12, "rulebook: 12 abilities in the outer ring");
+assert.ok(
+  SLOTS.every((slot) => (slot.kind === "quality") === Math.max(Math.abs(slot.col), Math.abs(slot.row) + Math.abs(slot.col) / 2) <= 1),
+  "qualities are exactly the ring touching the archetype",
+);
+assert.equal(new Set(SLOTS.map((slot) => `${slot.col},${slot.row}`)).size, SLOTS.length, "no two slots overlap");
+assert.equal(hiveLinks().length, 42, "a radius-2 hex grid has 42 touching pairs");
 const open = DEFAULT_CAMPAIGN.creationRules;
 const traits = [
   { id: "a", label: "Quick", slot: 0 },

@@ -12,7 +12,7 @@ import {
   type CharacterRule,
 } from "./campaign";
 import { helpView, rulesView } from "./content";
-import { firstFreeSlot, moveTrait, SLOTS, type SlotKind } from "./hive";
+import { firstFreeSlot, hiveLinks, moveTrait, SLOTS, type SlotKind } from "./hive";
 import { campaignText, fill, messages, ui, type Language } from "./i18n";
 import { clip, LIMITS } from "./limits";
 import { fitRoomState, metadataBytes, ROOM_METADATA_LIMIT } from "./roomStore";
@@ -359,7 +359,7 @@ function traitAdder(): string {
   const category = traitCategory;
   const rule = rules[category];
   const free = hasFree(category);
-  const categorySelect = (["ability", "quality", "trait"] as const)
+  const categorySelect = (["quality", "ability"] as const)
     .map((kind) => `<option value="${kind}" ${category === kind ? "selected" : ""} ${hasFree(kind) ? "" : "disabled"}>${categoryLabel(kind)}</option>`)
     .join("");
   let field: string;
@@ -411,6 +411,33 @@ function traitEditor(traitId: string, label: string, rule: CharacterRule): strin
   return `<input class="hex-editor" data-trait-edit="${traitId}" maxlength="${LIMITS.trait}" value="${esc(label)}" aria-label="${m().editTraitLabel}">`;
 }
 
+// Hive geometry in board pixels; must match .hive-board / .hive-cell in style.css.
+const HIVE = { width: 520, height: 560, pitchX: 97, pitchY: 111, hexW: 116, hexH: 101 };
+const hexCentre = (col: number, row: number): [number, number] => [HIVE.width / 2 + col * HIVE.pitchX, HIVE.height / 2 + row * HIVE.pitchY];
+
+/** Hexagon outlines and the short links between touching hexagons, as on the printed sheet. */
+function hiveLines(): string {
+  const w = HIVE.hexW / 2 - 1;
+  const hh = HIVE.hexH / 2 - 1;
+  const outline = (col: number, row: number, kind: string) => {
+    const [x, y] = hexCentre(col, row);
+    const points = [[x - w, y], [x - w / 2, y - hh], [x + w / 2, y - hh], [x + w, y], [x + w / 2, y + hh], [x - w / 2, y + hh]];
+    return `<polygon class="hex-line ${kind}" points="${points.map((p) => p.join(",")).join(" ")}"/>`;
+  };
+  const apothem = HIVE.hexH / 2;
+  const links = hiveLinks()
+    .map(([a, b]) => {
+      const [ax, ay] = hexCentre(...a);
+      const [bx, by] = hexCentre(...b);
+      const d = Math.hypot(bx - ax, by - ay);
+      const [ux, uy] = [(bx - ax) / d, (by - ay) / d];
+      const r = (n: number) => n.toFixed(1);
+      return `<line class="hex-link" x1="${r(ax + ux * apothem)}" y1="${r(ay + uy * apothem)}" x2="${r(bx - ux * apothem)}" y2="${r(by - uy * apothem)}"/>`;
+    })
+    .join("");
+  return `<svg class="hive-lines" viewBox="0 0 ${HIVE.width} ${HIVE.height}" aria-hidden="true" focusable="false">${links}${outline(0, 0, "archetype")}${SLOTS.map((slot) => outline(slot.col, slot.row, slot.kind)).join("")}</svg>`;
+}
+
 function hive(h: Hero, editable: boolean): string {
   const c = t();
   const archetypeRule = campaign.creationRules.archetype;
@@ -423,11 +450,12 @@ function hive(h: Hero, editable: boolean): string {
     const editing = editable && !!trait && editingTrait === trait.id;
     const isMoving = !!moving && trait?.id === moving.id;
     const isTarget = !!moving && !isMoving;
+    const kindLabel = `<small class="hex-kind">${c[slot.kind]}</small>`;
     const content = !trait
-      ? `<span class="placeholder">${c[slot.kind]}</span>`
+      ? kindLabel
       : editing
         ? traitEditor(trait.id, trait.label, rule)
-        : `<span>${esc(trait.label)}</span>${editable ? `<button type="button" class="hex-edit" data-edit="${trait.id}" title="${c.edit}" aria-label="${c.edit}: ${esc(trait.label)}">✎</button>` : ""}`;
+        : `${kindLabel}<span>${esc(trait.label)}</span>${editable ? `<button type="button" class="hex-edit" data-edit="${trait.id}" title="${c.edit}" aria-label="${c.edit}: ${esc(trait.label)}">✎</button>` : ""}`;
     const interactive = editable && !editing && (!!trait || !!moving);
     const cellLabel = moving
       ? isMoving
@@ -439,9 +467,9 @@ function hive(h: Hero, editable: boolean): string {
     const classes = ["hive-cell", slot.kind, trait ? "filled" : "", invalid ? "option-invalid" : "", isMoving ? "moving" : "", isTarget ? "drop-target" : ""].filter(Boolean).join(" ");
     const dragAttrs = trait && editable && !editing ? ` draggable="true" data-trait="${trait.id}"` : "";
     const roleAttrs = interactive ? ` role="button" tabindex="0" aria-label="${esc(cellLabel)}"` : "";
-    return `<div class="${classes}" style="--x:${slot.x};--y:${slot.y}" data-slot="${index}"${dragAttrs}${roleAttrs}>${content}</div>`;
+    return `<div class="${classes}" style="--col:${slot.col};--row:${slot.row}" data-slot="${index}"${dragAttrs}${roleAttrs}>${content}</div>`;
   }).join("");
-  return `<div class="hive-cell archetype ${archetypeInvalid ? "option-invalid" : ""}" style="--x:50;--y:48">${archetypeControl(h, editable)}</div>${cells}`;
+  return `<div class="hive-cell archetype ${archetypeInvalid ? "option-invalid" : ""}" style="--col:0;--row:0"><small class="hex-kind">${c.archetype}</small>${archetypeControl(h, editable)}</div>${cells}${hiveLines()}`;
 }
 
 function heroBackupControls(): string {
@@ -487,9 +515,9 @@ function sheetView(): string {
 <div class="character-sheet ${editable ? "editable" : "readonly"}">
 <aside class="sheet-left"><div class="portrait-panel"><div class="portrait-frame">${portrait}</div>${portraitControls}</div>
 <input class="sheet-name" id="name" maxlength="${LIMITS.heroName}" value="${esc(h.name)}" placeholder="${c.name}" ${disabled}>
-<textarea class="sheet-risk" id="risk" maxlength="${LIMITS.risk}" placeholder="${c.risk}" ${disabled}>${esc(h.risk)}</textarea>
-<textarea class="sheet-notes large" id="notes1" maxlength="${LIMITS.notes}" placeholder="${c.notes}" ${disabled}>${esc(h.notes1)}</textarea>
-<textarea class="sheet-notes" id="notes2" maxlength="${LIMITS.notes}" placeholder="${c.notes}" ${disabled}>${esc(h.notes2)}</textarea>
+<div class="sheet-field"><h3><label for="risk">${c.risk}</label></h3><textarea class="sheet-risk" id="risk" maxlength="${LIMITS.risk}" placeholder="${c.risk}" ${disabled}>${esc(h.risk)}</textarea></div>
+<div class="sheet-field"><h3><label for="notes1">${m().resources}</label></h3><textarea class="sheet-notes large" id="notes1" maxlength="${LIMITS.notes}" placeholder="${m().resourcesHint}" ${disabled}>${esc(h.notes1)}</textarea></div>
+<div class="sheet-field"><h3><label for="notes2">${m().lessons}</label></h3><textarea class="sheet-notes" id="notes2" maxlength="${LIMITS.notes}" placeholder="${m().lessonsHint}" ${disabled}>${esc(h.notes2)}</textarea></div>
 ${editable ? heroBackupControls() : ""}</aside>
 <section class="sheet-centre"><div class="hive-board">${hive(h, editable)}</div><p class="hive-instruction">${instruction}</p>${editable && invalidCharacterOptions(h) ? `<p class="creation-warning" role="status">${campaignCopy().legacyOptions}</p>` : ""}${editable ? traitAdder() : ""}<div class="sheet-token-key"><span class="token negative"><i></i></span><span class="token positive"><i></i></span></div></section>
 <aside class="sheet-right"><h3>${c.misfortunes}</h3><div class="misfortune-stack">${misfortunes}</div>
@@ -678,9 +706,15 @@ function recapView(): string {
 
 // ---- Narrator console ---------------------------------------------------------
 
+/**
+ * Categories that have hexagons on the sheet. The stored "trait" rule is kept for old
+ * rooms but no longer applies: the rulebook hive has only qualities and abilities.
+ */
+const SHEET_CATEGORIES = CHARACTER_CATEGORIES.filter((category) => category !== "trait");
+
 function creationRulesEditor(): string {
   const c = campaignCopy();
-  const sections = CHARACTER_CATEGORIES.map((category) => {
+  const sections = SHEET_CATEGORIES.map((category) => {
     const rule = campaign.creationRules[category];
     const mode = (v: CharacterRule["mode"], label: string) => `<option value="${v}" ${rule.mode === v ? "selected" : ""}>${label}</option>`;
     return `<section class="creation-rule"><label for="rule-mode-${category}">${categoryLabel(category)}</label><select id="rule-mode-${category}" data-rule-mode="${category}" aria-label="${c.ruleMode}: ${categoryLabel(category)}">${mode("open", c.open)}${mode("suggestions", c.suggestions)}${mode("restricted", c.restricted)}</select><label for="rule-options-${category}">${c.optionsLabel}</label><textarea id="rule-options-${category}" data-rule-options="${category}" rows="3" maxlength="1620" placeholder="${c.optionsPlaceholder}">${esc(rule.options.join("\n"))}</textarea><details class="option-import" data-key="import-${category}"><summary>${c.importOptions}</summary><p>${c.importHelp}</p><textarea data-import-text="${category}" rows="3" maxlength="100000" aria-label="${c.importOptions}: ${categoryLabel(category)}" placeholder="${c.importPlaceholder}"></textarea><button type="button" class="btn" data-import-paste="${category}">${c.importPasted}</button><label for="rule-import-file-${category}">${c.importFile}</label><input id="rule-import-file-${category}" data-import-file="${category}" type="file" accept=".txt,.csv,text/plain,text/csv"><small data-import-status="${category}" role="status" aria-live="polite"></small></details></section>`;
@@ -951,7 +985,7 @@ function bindHeroSheet(): void {
 
   // Traits: add, edit in place, drag-and-drop and tap-to-move.
   on<HTMLSelectElement>("#trait-kind", "change", (el) => {
-    if (el.value === "ability" || el.value === "quality" || el.value === "trait") {
+    if (el.value === "ability" || el.value === "quality") {
       traitCategory = el.value;
       render();
     }
@@ -1367,7 +1401,7 @@ function bindNarratorConsole(): void {
   on("#save-creation-rules", "click", async (el) => {
     if (!canNarrate()) return;
     const creationRules = { ...campaign.creationRules };
-    for (const category of CHARACTER_CATEGORIES) {
+    for (const category of SHEET_CATEGORIES) {
       const mode = value(`[data-rule-mode="${category}"]`);
       const options = value(`[data-rule-options="${category}"]`).split(/\r?\n/).map((option) => option.trim()).filter(Boolean);
       const unique = options.filter((option, index, list) => list.findIndex((v) => v.toLocaleLowerCase() === option.toLocaleLowerCase()) === index);
