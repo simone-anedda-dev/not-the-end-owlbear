@@ -65,6 +65,9 @@
 .help-grid h3{margin:0 0 8px;font:800 20px "Barlow Condensed",sans-serif;text-transform:uppercase}
 .help-grid p,.help-grid li{font-size:13px;line-height:1.42}
 .help-grid ol{margin:0;padding-left:22px}
+.help-credits{grid-column:1/-1}
+.help-credits p{margin:0 0 8px}
+.help-credits a{color:inherit;text-decoration:underline;overflow-wrap:anywhere}
 .compact-mode .help-install{grid-template-columns:1fr}
 .compact-mode .help-manifest{white-space:normal;overflow-wrap:anywhere}
 .compact-mode .help-grid{grid-template-columns:1fr}

@@ -165,6 +165,8 @@ The extension is deployed with GitHub Pages. Every push to `main` triggers `.git
 ## Project structure
 
 ```text
+LICENSE              CC BY-NC-SA 4.0 licence text
+NOTICE.md            Copyright, attribution, and licence notice
 .github/workflows/   GitHub Pages deployment
 public/              Manifest, icon, and logo
 src/                 Extension code and styles
@@ -174,13 +176,22 @@ vite.config.ts       Vite and GitHub Pages configuration
 
 ## Credits and attribution
 
-- *Not the End* and HexSys belong to their respective creators and publishers.
+- *Not the End* is a game by Claudio Pustorino. Game design: Claudio Pustorino, Fabio Airoldi, Claudio Serena. Published by [Fumble srls](https://fumblegdr.it). It uses the HexSys game system.
 - Owlbear Rodeo belongs to its respective creators.
-- Extension implementation and companion interface: Dahir90.
+- Extension code and companion interface: © 2026 Simone Anedda.
+
+For the complete and authoritative rules, please get the official game:
+
+- [Italian edition — Fumble](https://www.fumblegdr.it/giochi/not-the-end/)
+- [English edition — Mana Project Studio](https://www.drivethrurpg.com/en/product/369261/Not-The-End--Corebook)
 
 ## Licence
 
-No software licence has been granted yet. Until a licence is added, the source code is publicly viewable but is not offered for reuse, modification, or redistribution.
+This extension includes rules text and game terms adapted from the *Not the End* rulebook (*Manuale di gioco*), which is released under [CC BY-NC-SA 3.0 IT](https://creativecommons.org/licenses/by-nc-sa/3.0/it/). Changes were made: the material was summarised, translated, and reorganised as an interactive Owlbear Rodeo extension.
+
+The extension is licensed under [Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0)](https://creativecommons.org/licenses/by-nc-sa/4.0/). You may share and adapt it for non-commercial purposes, with attribution, under the same licence. See [NOTICE.md](NOTICE.md) for the full notice and [LICENSE](LICENSE) for the licence text.
+
+The licence does not cover the names and logos of *Not the End*, HexSys, Fumble, Mana Project Studio, or Owlbear Rodeo. Third-party software packages remain under their own licences.
 
 ---
 
@@ -325,6 +336,8 @@ L'estensione è pubblicata con GitHub Pages. Ogni aggiornamento del ramo `main` 
 ## Struttura del progetto
 
 ```text
+LICENSE              Testo della licenza CC BY-NC-SA 4.0
+NOTICE.md            Avviso su copyright, attribuzione e licenza
 .github/workflows/   Pubblicazione su GitHub Pages
 public/              Manifest, icona e logo
 src/                 Codice e stili dell'estensione
@@ -334,10 +347,19 @@ vite.config.ts       Configurazione Vite e GitHub Pages
 
 ## Crediti e attribuzione
 
-- *Not the End* e HexSys appartengono ai rispettivi autori ed editori.
+- *Not the End* è un gioco di Claudio Pustorino. Game design: Claudio Pustorino, Fabio Airoldi, Claudio Serena. Pubblicato a cura di [Fumble srls](https://fumblegdr.it). Utilizza il sistema di gioco HexSys.
 - Owlbear Rodeo appartiene ai rispettivi autori.
-- Implementazione dell'estensione e interfaccia companion: Dahir90.
+- Codice dell'estensione e interfaccia companion: © 2026 Simone Anedda.
+
+Per le regole complete e ufficiali, acquista il gioco ufficiale:
+
+- [Edizione italiana — Fumble](https://www.fumblegdr.it/giochi/not-the-end/)
+- [Edizione inglese — Mana Project Studio](https://www.drivethrurpg.com/en/product/369261/Not-The-End--Corebook)
 
 ## Licenza
 
-Non è ancora stata concessa una licenza software. Finché non verrà aggiunta una licenza, il codice sorgente sarà visibile pubblicamente ma non sarà offerto per il riutilizzo, la modifica o la ridistribuzione.
+Questa estensione include testi di regole e termini di gioco adattati dal *Manuale di gioco* di *Not the End*, rilasciato con licenza [CC BY-NC-SA 3.0 IT](https://creativecommons.org/licenses/by-nc-sa/3.0/it/). Sono state apportate modifiche: il materiale è stato riassunto, tradotto e riorganizzato come estensione interattiva per Owlbear Rodeo.
+
+L'estensione è rilasciata con licenza [Creative Commons Attribuzione - Non commerciale - Condividi allo stesso modo 4.0 Internazionale (CC BY-NC-SA 4.0)](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.it). Puoi condividerla e adattarla per scopi non commerciali, con attribuzione e con la stessa licenza. Consulta [NOTICE.md](NOTICE.md) per l'avviso completo e [LICENSE](LICENSE) per il testo della licenza.
+
+La licenza non copre i nomi e i loghi di *Not the End*, HexSys, Fumble, Mana Project Studio e Owlbear Rodeo. I pacchetti software di terze parti restano soggetti alle rispettive licenze.

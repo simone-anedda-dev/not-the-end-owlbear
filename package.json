@@ -1,6 +1,8 @@
 {
   "name": "not-the-end-owlbear-mvp",
   "private": true,
+  "license": "CC-BY-NC-SA-4.0",
+  "author": "Simone Anedda",
   "version": "1.0.0",
   "type": "module",
   "scripts": {

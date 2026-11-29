@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "manifest_version": 1,
   "description": "Bilingual hero sheets, HexSys tests, campaign codex, rules, timeline, and narrator tools.",
-  "author": "Dahir90",
+  "author": "Simone Anedda",
   "homepage_url": "https://github.com/simone-anedda-dev/not-the-end-owlbear",
   "icon": "https://simone-anedda-dev.github.io/not-the-end-owlbear/icon.svg",
   "action": {

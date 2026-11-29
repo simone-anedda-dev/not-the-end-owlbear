@@ -1,7 +1,7 @@
 ---
 title: Not the End Companion
 description: Bilingual shared hero sheets, HexSys tests, rules reference, timeline, and narrator tools for Not the End.
-author: Dahir90
+author: Simone Anedda
 image: https://simone-anedda-dev.github.io/not-the-end-owlbear/logo-v1.png
 icon: https://simone-anedda-dev.github.io/not-the-end-owlbear/icon.svg
 tags:
@@ -43,4 +43,13 @@ https://github.com/simone-anedda-dev/not-the-end-owlbear/issues
 
 ## Important notice
 
-This is an unofficial fan-made project. It is not affiliated with or endorsed by the creators or publishers of *Not the End* or by Owlbear Rodeo. No official illustrations are included.
+This is an unofficial, non-commercial, fan-made project. It is not affiliated with, sponsored by, or endorsed by Claudio Pustorino, Fumble srls, Mana Project Studio, or Owlbear Rodeo. No official illustrations are included.
+
+*Not the End* is a game by Claudio Pustorino (game design: Claudio Pustorino, Fabio Airoldi, Claudio Serena), published by [Fumble srls](https://fumblegdr.it). It uses the HexSys game system.
+
+This extension includes rules text and game terms adapted from the *Not the End* rulebook, which is released under [CC BY-NC-SA 3.0 IT](https://creativecommons.org/licenses/by-nc-sa/3.0/it/). Changes were made to create this extension. Original code and interface © 2026 Simone Anedda. The extension is licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/); see the [full notice](https://github.com/simone-anedda-dev/not-the-end-owlbear/blob/main/NOTICE.md).
+
+For the complete and authoritative rules, please get the official game:
+
+- [Italian edition — Fumble](https://www.fumblegdr.it/giochi/not-the-end/)
+- [English edition — Mana Project Studio](https://www.drivethrurpg.com/en/product/369261/Not-The-End--Corebook)
