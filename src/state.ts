@@ -16,7 +16,7 @@ import {
   asText,
   isSafeId,
   ZERO_DATE,
-} from "./sanitize";
+} from "./sanitize.ts";
 
 export type Trait = { id: string; label: string; slot: number };
 export type HexNote = { id: string; label: string };
@@ -37,6 +37,10 @@ export type Hero = {
 };
 export type Token = "positive" | "negative";
 export type Test = {
+  /** Identifies this test so a private draw can't be carried over to a different one. */
+  testId: string;
+  /** Set once the draw has been revealed; the test can then be replaced by anyone. */
+  revealed: boolean;
   playerId: string;
   playerName: string;
   action: string;
@@ -171,6 +175,8 @@ export function normaliseTest(value: unknown): Test | undefined {
   const negative = asInt(z.negative, 0, 8, 0);
   if (positive + negative < 1) return undefined;
   return {
+    testId: isSafeId(z.testId) ? z.testId : "legacy",
+    revealed: asBool(z.revealed),
     playerId: asText(z.playerId, 200),
     playerName: asText(z.playerName, 200),
     action: asText(z.action),

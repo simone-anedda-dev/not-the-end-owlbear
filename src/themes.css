@@ -545,3 +545,197 @@ body {
   margin: 0 0 10px;
   font-size: 11px;
 }
+/* ---- Audit fixes (2026-11): accessibility, feedback and new controls ---- */
+
+[hidden] {
+  display: none !important;
+}
+
+/* Visible keyboard focus everywhere (L2). */
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.hive-cell:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* File inputs stay keyboard-reachable: hidden visually, not with display:none. */
+.portrait-button input,
+.file-button input {
+  display: block !important;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.portrait-button,
+.file-button {
+  position: relative;
+}
+
+.portrait-button:focus-within,
+.file-button:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* In-page notifications replacing alert(). */
+.toast-region {
+  position: fixed;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  z-index: 1000;
+  display: grid;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 10px;
+  border: 1px solid var(--ink);
+  border-left: 5px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  font: 600 12px Inter, Arial, sans-serif;
+  pointer-events: auto;
+}
+
+.toast-error {
+  border-left-color: var(--accent);
+}
+
+.toast span {
+  flex: 1;
+}
+
+.toast-close {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* Hive: tap-to-move and in-place editing (M8). */
+.hive-cell[role="button"] {
+  cursor: pointer;
+}
+
+.hive-cell.moving {
+  outline: 3px solid var(--accent);
+  outline-offset: -6px;
+  background: var(--notice);
+}
+
+.hive-cell.drop-target {
+  outline-style: dashed;
+  outline-color: var(--accent);
+}
+
+.hive-cell .hex-editor {
+  width: 86%;
+  border: 1px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  font: 700 13px Inter, Arial, sans-serif;
+  text-align: center;
+  padding: 3px;
+}
+
+.link-button {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Shared test status (M3). */
+.test-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0;
+}
+
+.test-badges span {
+  border: 1px solid var(--line);
+  background: var(--surface-alt);
+  padding: 3px 7px;
+  font: 700 10px Inter, Arial, sans-serif;
+  text-transform: uppercase;
+}
+
+.test-badges .badge-strong {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+/* Room storage meter in the narrator console (H3). */
+.storage-meter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 11px;
+}
+
+.storage-meter meter {
+  flex: 1;
+  min-width: 120px;
+}
+
+/* Hero backup (M7). */
+.hero-backup {
+  margin-top: 8px;
+}
+
+.hero-backup .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.hero-backup .btn {
+  font-size: 11px;
+  padding: 6px 8px;
+}
+
+.hero-import-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+/* The compact hero card scrolls on its own, so a 42px sticky offset left an empty band
+   above the sheet switcher. Stick to the top of the card instead. */
+.compact-mode .sheet-switch {
+  top: 0;
+}

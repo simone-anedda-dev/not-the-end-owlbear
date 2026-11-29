@@ -17,8 +17,8 @@ A bilingual companion for playing **Not the End** in **Owlbear Rodeo**.
 ## Features
 
 - Shared hero sheets for connected players
-- Draggable hexagonal character hive
-- Character portraits
+- Hexagonal character hive you can rearrange by dragging or tapping
+- Character portraits, plus hero export and import
 - Positive and negative token draws
 - Italian and English interface
 - Bilingual rules reference

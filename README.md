@@ -38,27 +38,29 @@ Then enable **Not the End Companion** in your room. Players joining the room can
 - Hero name and character image
 - “What I risk for” field
 - Notes and archetype
-- Draggable hexagonal hive
-- Editable qualities, abilities, and traits
+- Hexagonal hive: drag a hexagon, or tap it and then tap another one (works on touch screens and with the keyboard)
+- Qualities, abilities, and traits edited in place
 - Four misfortune slots
 - Adrenaline and Confusion states
 - Read-only viewing of connected players' sheets
 - Character data shared through Owlbear Rodeo player metadata
 - Character growth journal
+- Export and import your hero as a file
 
 ### HexSys test tools
 
 - Positive and negative token bag
 - Draw one to four tokens without replacement
-- Private draw before revealing a result
+- One private draw per test, kept until you reveal it
 - Shared draw history
-- Difficulty and danger controls
-- Crucial-test and test-lock controls
+- Danger, difficulty, crucial-test, and lock status shown to everyone
+- Only the test's owner or the narrator can change, clear, or draw from a test; once revealed, anyone can start the next one. A locked test can be changed only by the narrator.
 
 ### Narrator tools
 
 - Narrator console, available to the Owlbear Rodeo GM role
 - Narrator / Player view switch, so the GM can check what players see
+- Room storage meter
 - Party dashboard
 - Complication pool and queue
 - Misfortune token controls
@@ -117,6 +119,10 @@ The extension stores hero sheets in Owlbear Rodeo player metadata and all other 
 
 Entries hidden from players (narrator notes, NPC secrets, hidden timeline notes, and hidden codex or relationship entries) are left out of the players' view only. They are not encrypted, and anyone in the room can read them with browser developer tools. Don't use them for real secrets.
 
+Owlbear Rodeo limits room metadata to 16 kB, shared by every extension in the room. The Narrator console shows how much is used. When a change would not fit, the oldest timeline entries and revealed draws are removed first; codex entries, NPCs, threads, relationships, and recaps are never removed automatically, so if those fill the room the change is refused with a message.
+
+Your hero is also saved in your browser, so it follows you to every room you open there. Use **Export hero** to keep a backup or move it to another device.
+
 Do not use the extension to store sensitive personal information.
 
 ## Support
@@ -151,19 +157,22 @@ This extension is not currently verified by Owlbear Rodeo. Verification requires
 
 Requirements:
 
-- Node.js 22 or later
+- Node.js 22.6 or later
 - npm
 
 ```bash
-npm install
-npm run dev
-npm run build
+npm ci          # install the exact versions in package-lock.json
+npm test        # unit tests for validation, storage limits, test rules and the hive
+npm run dev     # local server
+npm run build   # type-check and production build
 npm run preview
 ```
 
+While `npm run dev` is running, add `http://localhost:5173/not-the-end-owlbear/manifest.json` to Owlbear Rodeo. The dev server rewrites that manifest to point at your local code; the published manifest is unchanged.
+
 ## Deployment
 
-The extension is deployed with GitHub Pages. Every push to `main` triggers `.github/workflows/deploy.yml`, which builds the Vite project and deploys `dist`.
+The extension is deployed with GitHub Pages. Every push to `main` triggers `.github/workflows/deploy.yml`, which installs with `npm ci`, runs the tests, builds the Vite project and deploys `dist`.
 
 ## Project structure
 
@@ -173,6 +182,7 @@ NOTICE.md            Copyright, attribution, and licence notice
 .github/workflows/   GitHub Pages deployment
 public/              Manifest, icon, and logo
 src/                 Extension code and styles
+test/                Unit tests (npm test)
 index.html           Vite entry page
 vite.config.ts       Vite and GitHub Pages configuration
 ```
@@ -226,26 +236,29 @@ Attiva quindi **Not the End Companion** nella stanza. I giocatori che entrano ne
 - Nome e immagine del personaggio
 - Campo “Per cosa rischio”
 - Appunti e archetipo
-- Alveare esagonale trascinabile
-- Qualità, abilità e tratti modificabili
+- Alveare esagonale: trascina un esagono, oppure toccalo e poi tocca un altro esagono (funziona su schermi touch e con la tastiera)
+- Qualità, abilità e tratti modificabili direttamente nell'esagono
 - Quattro spazi per le sventure
 - Stati Adrenalina e Confusione
 - Visualizzazione in sola lettura delle schede dei giocatori connessi
 - Dati del personaggio condivisi tramite i metadati giocatore di Owlbear Rodeo
+- Diario di crescita del personaggio
+- Esportazione e importazione dell'eroe come file
 
 ### Strumenti per le prove HexSys
 
 - Sacchetto con token positivi e negativi
 - Estrazione da uno a quattro token senza reinserimento
-- Estrazione privata prima di rivelare il risultato
+- Una sola estrazione privata per prova, conservata finché non la riveli
 - Cronologia condivisa delle estrazioni
-- Controlli di difficoltà e pericolo
-- Controlli per prova cruciale e blocco della prova
+- Pericolo, difficoltà, prova cruciale e blocco visibili a tutti
+- Solo chi ha condiviso la prova o il narratore possono modificarla, cancellarla o estrarre; dopo la rivelazione chiunque può avviare la prova successiva. Una prova bloccata può essere modificata solo dal narratore.
 
 ### Strumenti del narratore
 
 - Console riservata al GM in base al ruolo Owlbear Rodeo
 - Selettore di vista Narratore / Giocatore, per controllare ciò che vedono i giocatori
+- Indicatore dello spazio usato nella stanza
 - Panoramica del gruppo
 - Riserva e coda delle complicazioni
 - Controlli dei token sulle sventure
@@ -267,6 +280,13 @@ Attiva quindi **Not the End Companion** nella stanza. I giocatori che entrano ne
 - Voci che si possono nascondere alla vista dei giocatori
 - Memorizzazione persistente condivisa nella stanza
 
+### Strumenti di pianificazione e narrazione
+
+- Gestione dei PNG e tracciamento dei fili del destino
+- Rete delle relazioni
+- Riassunti di sessione strutturati
+- Pannello della campagna con scena attiva, numero di sessione, eventi recenti, PNG e fili del destino attivi
+
 ### Regole e interfaccia
 
 - Scheda Aiuto con installazione e guida alla prima sessione
@@ -285,11 +305,21 @@ Usa il selettore **ITA / ENG** nell'intestazione. Ogni giocatore può scegliere 
 - **Compatta:** pensata per l'uso accanto alla scena di Owlbear Rodeo
 - **Espansa:** vista più ampia per scheda, regole, cronologia e console del narratore
 
+## Aspetto della campagna e creazione dei personaggi
+
+Il narratore può scegliere un aspetto condiviso per la campagna: Classico, Fantasy, Fantascienza, Horror / Dark fantasy o Noir / Mistero. Ogni tema cambia colori e presentazione senza cambiare la disposizione della scheda: Classico usa bordi netti e titoli senza grazie; Fantasy aggiunge bordi doppi in stile pergamena e titoli con grazie; Fantascienza usa linee tecniche e metadati a spaziatura fissa; Horror usa pannelli più scuri con bordi cremisi e titoli con grazie; Noir usa bordi monocromatici, titoli a doppia linea e metadati in stile macchina da scrivere.
+
+Nella console del narratore si possono configurare i campi di creazione del personaggio (archetipo, qualità, abilità e tratti) come testo libero, suggerimenti o solo opzioni consentite. Per ogni campo si può incollare o importare una lista `.txt` / `.csv` con un'opzione per riga; le opzioni importate si aggiungono alla bozza e i duplicati vengono rimossi. Ogni campo accetta fino a 20 opzioni di massimo 80 caratteri. Le voci esistenti dei personaggi vengono conservate se una lista cambia; quelle fuori da una nuova lista ristretta vengono segnalate. Queste restrizioni guidano e verificano l'uso dell'interfaccia; non sono una protezione lato server contro le manomissioni.
+
 ## Privacy e dati
 
 L'estensione salva le schede eroe nei metadati giocatore di Owlbear Rodeo e tutto il resto dello stato di gioco nei metadati della stanza. Chiunque nella stanza riceve entrambi. Le immagini dei personaggi vengono ridimensionate e compresse nel browser prima di essere aggiunte ai dati condivisi del giocatore.
 
 Le voci nascoste ai giocatori (note del narratore, segreti dei PNG, note della cronologia e voci del codex o delle relazioni nascoste) sono escluse solo dalla vista dei giocatori. Non sono cifrate e chiunque nella stanza può leggerle con gli strumenti per sviluppatori del browser: non usarle per segreti veri.
+
+Owlbear Rodeo limita i metadati della stanza a 16 kB, condivisi da tutte le estensioni presenti. La console del narratore mostra lo spazio usato. Quando una modifica non ci sta, vengono rimosse per prime le voci più vecchie della cronologia e delle estrazioni rivelate; voci del codex, PNG, fili, relazioni e riassunti non vengono mai rimossi automaticamente, quindi se riempiono la stanza la modifica viene rifiutata con un messaggio.
+
+Il tuo eroe è salvato anche nel browser e ti segue in ogni stanza che apri lì. Usa **Esporta eroe** per averne una copia o per spostarlo su un altro dispositivo.
 
 Non utilizzare l'estensione per memorizzare informazioni personali sensibili.
 
@@ -325,19 +355,22 @@ L'estensione non è attualmente verificata da Owlbear Rodeo. La verifica richied
 
 Requisiti:
 
-- Node.js 22 o successivo
+- Node.js 22.6 o successivo
 - npm
 
 ```bash
-npm install
-npm run dev
-npm run build
+npm ci          # installa le versioni esatte di package-lock.json
+npm test        # test di validazione, limiti di spazio, regole delle prove e alveare
+npm run dev     # server locale
+npm run build   # controllo dei tipi e build di produzione
 npm run preview
 ```
 
+Con `npm run dev` attivo, aggiungi `http://localhost:5173/not-the-end-owlbear/manifest.json` a Owlbear Rodeo. Il server di sviluppo riscrive quel manifest perché punti al codice locale; il manifest pubblicato non cambia.
+
 ## Pubblicazione
 
-L'estensione è pubblicata con GitHub Pages. Ogni aggiornamento del ramo `main` avvia `.github/workflows/deploy.yml`, che compila il progetto Vite e pubblica `dist`.
+L'estensione è pubblicata con GitHub Pages. Ogni aggiornamento del ramo `main` avvia `.github/workflows/deploy.yml`, che installa le dipendenze con `npm ci`, esegue i test, compila il progetto Vite e pubblica `dist`.
 
 ## Struttura del progetto
 
@@ -347,6 +380,7 @@ NOTICE.md            Avviso su copyright, attribuzione e licenza
 .github/workflows/   Pubblicazione su GitHub Pages
 public/              Manifest, icona e logo
 src/                 Codice e stili dell'estensione
+test/                Test automatici (npm test)
 index.html           Pagina iniziale Vite
 vite.config.ts       Configurazione Vite e GitHub Pages
 ```

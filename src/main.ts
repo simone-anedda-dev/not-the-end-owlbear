@@ -3,14 +3,24 @@ import {
   CHARACTER_CATEGORIES,
   DEFAULT_CAMPAIGN,
   isAllowedOption,
-  mergeCharacterOptions,
   isThemeId,
+  mergeCharacterOptions,
   normaliseCampaign,
   THEME_IDS,
+  type CampaignConfig,
   type CharacterCategory,
+  type CharacterRule,
 } from "./campaign";
-import {ZERO_DATE} from "./sanitize";
+import { helpView, rulesView } from "./content";
+import { firstFreeSlot, moveTrait, SLOTS, type SlotKind } from "./hive";
+import { campaignText, fill, messages, ui, type Language } from "./i18n";
+import { clip, LIMITS } from "./limits";
+import { fitRoomState, metadataBytes, ROOM_METADATA_LIMIT } from "./roomStore";
+import { ZERO_DATE } from "./sanitize";
 import {
+  CODEX_CATEGORIES,
+  FATE_STATUSES,
+  TIMELINE_TYPES,
   blankHero,
   normaliseHero,
   normaliseRoom,
@@ -22,247 +32,1475 @@ import {
   type TimelineEvent,
   type Token,
 } from "./state";
+import { readLocal, readLocalJson, removeLocal, writeLocal } from "./storage";
+import { canClearTest, canDraw, canShareTest, drawTokens, parseNarratorSettings, parseTestInput } from "./testRules";
+import {
+  captureUi,
+  clearDrafts,
+  confirmByRepeat,
+  forgetDraft,
+  installDraftTracking,
+  labelFromPlaceholders,
+  notify,
+  restoreUi,
+} from "./ui";
 import "./style.css";
 import "./themes.css";
 
-type Language="en"|"it";
+// ---- Keys and constants -------------------------------------------------------
 
-const ROOM_KEY="com.example.not-the-end/state";
-const CAMPAIGN_KEY="com.example.not-the-end/campaign";
-const HERO_KEY="com.example.not-the-end/hero-v2";
-const LOCAL_HERO="nte-mvp-hero-v2";
-const LOCAL_CAMPAIGN="nte-mvp-campaign-v1";
-const LANG_KEY="nte-mvp-language";
-const zeroDate=ZERO_DATE;
-const ui={
- en:{connected:"Connected",preview:"Preview",hero:"Hero",test:"Test",history:"History",rules:"Rules",timeline:"Timeline",codex:"Codex",gm:"Narrator",npcs:"NPCs",fates:"Fate threads",relations:"Relationships", recap:"Recap",growth:"Growth",help:"Help",view:"View",narratorView:"Narrator",playerView:"Player",hiddenNotice:"Entries hidden from players are left out of their view only. They are stored in shared room data that anyone in the room can read with browser developer tools, so don't use them for real secrets.",expand:"Expand",shrink:"Compact",image:"Character image",chooseImage:"Add image",removeImage:"Remove image",sheets:"Hero sheets",mine:"My hero",viewing:"Viewing",name:"Hero name",risk:"What I risk for",notes:"Notes",archetype:"Archetype",quality:"Quality",ability:"Ability",trait:"Trait",addTrait:"Add trait",traitExample:"Write a quality or ability",add:"Add",drag:"Drag filled hexagons to rearrange the hive. Double-click to edit.",misfortunes:"Misfortunes",states:"States",adrenaline:"Adrenaline",confusion:"Confusion",shared:"Shared with the room",start:"Start a test",attempt:"Describe what you do",positive:"Positive tokens (P)",negative:"Negative tokens (N)",drawCount:"Draw 1 to 4",share:"Share test",update:"Update test",clear:"Clear",sharedTest:"Shared test",bag:"Bag",draw:"Draw privately",private:"Private draw. Reveal when ready.",reveal:"Reveal to room",begin:"Share a test to begin.",results:"Revealed results",drew:"drew",none:"Nothing revealed yet.",invalid:"Add an action, at least one token, and a valid draw count.",edit:"Edit hexagon",remove:"Remove",save:"Save",cancel:"Cancel",footer:"Fan-made, unofficial, non-commercial play aid for Not the End. No official illustrations are included. Credits and licence (CC BY-NC-SA 4.0): see Help."},
- it:{connected:"Connesso",preview:"Anteprima",hero:"Eroe",test:"Prova",history:"Cronologia",rules:"Regole",timeline:"Cronologia sessione",codex:"Codex",gm:"Narratore",npcs:"PNG",fates:"Fili del destino",relations:"Relazioni", recap:"Riassunto",growth:"Crescita",help:"Aiuto",view:"Vista",narratorView:"Narratore",playerView:"Giocatore",hiddenNotice:"Le voci nascoste ai giocatori sono escluse solo dalla loro vista. Sono salvate nei dati condivisi della stanza, che chiunque nella stanza può leggere con gli strumenti per sviluppatori del browser: non usarle per segreti veri.",expand:"Espandi",shrink:"Compatta",image:"Immagine personaggio",chooseImage:"Aggiungi immagine",removeImage:"Rimuovi immagine",sheets:"Schede eroe",mine:"Il mio eroe",viewing:"Visualizzazione",name:"Nome eroe",risk:"Per cosa rischio",notes:"Appunti",archetype:"Archetipo",quality:"Qualità",ability:"Abilità",trait:"Tratto",addTrait:"Aggiungi tratto",traitExample:"Scrivi una qualità o abilità",add:"Aggiungi",drag:"Trascina gli esagoni compilati per disporre l’alveare. Doppio clic per modificare.",misfortunes:"Sventure",states:"Stati",adrenaline:"Adrenalina",confusion:"Confusione",shared:"Condiviso con la stanza",start:"Inizia una prova",attempt:"Descrivi ciò che fai",positive:"Token positivi (P)",negative:"Token negativi (N)",drawCount:"Estrai da 1 a 4",share:"Condividi prova",update:"Aggiorna prova",clear:"Cancella",sharedTest:"Prova condivisa",bag:"Sacchetto",draw:"Estrai in privato",private:"Estrazione privata. Rivela quando vuoi.",reveal:"Rivela alla stanza",begin:"Condividi una prova per iniziare.",results:"Risultati rivelati",drew:"ha estratto",none:"Nessun risultato rivelato.",invalid:"Aggiungi un’azione, almeno un token e un numero valido di estrazioni.",edit:"Modifica esagono",remove:"Rimuovi",save:"Salva",cancel:"Annulla",footer:"Ausilio di gioco amatoriale, non ufficiale e non commerciale per Not the End. Non contiene illustrazioni ufficiali. Crediti e licenza (CC BY-NC-SA 4.0): vedi Aiuto."}
-} as const;
+// Metadata keys. The com.example namespace is a placeholder (audit item M6); renaming
+// it needs a migration verified in a real Owlbear room, so it is unchanged for now.
+const ROOM_KEY = "com.example.not-the-end/state";
+const CAMPAIGN_KEY = "com.example.not-the-end/campaign";
+const HERO_KEY = "com.example.not-the-end/hero-v2";
+// Browser-only keys.
+const LOCAL_HERO = "nte-mvp-hero-v2";
+const LOCAL_CAMPAIGN = "nte-mvp-campaign-v1";
+const LANG_KEY = "nte-mvp-language";
+const VIEW_KEY = "nte-mvp-view";
+const PRIVATE_DRAW_KEY = "nte-private-draw";
+const MANIFEST_URL = "https://simone-anedda-dev.github.io/not-the-end-owlbear/manifest.json";
+/** Portraits are re-encoded until the data URL is at most this long. */
+const IMAGE_TARGET_CHARS = 60_000;
+const HERO_FILE_FORMAT = "not-the-end-hero";
+const NARRATOR_TABS = ["gm", "npcs", "fates"];
 
-let language:Language=localStorage.getItem(LANG_KEY)==="it"?"it":"en";
-let hero:Hero=normaliseHero(JSON.parse(localStorage.getItem(LOCAL_HERO)||"{}"));
-let room:RoomState={history:[],complicationPool:0,complications:[],heroStatuses:{},misfortuneTokens:{},timeline:[],codex:[],npcs:[],fateThreads:[],relationships:[],recaps:[],sessionNumber:1,activeScene:""};
-let campaign=DEFAULT_CAMPAIGN;
-let self={id:"local",name:"Player",role:"PLAYER" as "PLAYER"|"GM"};
-let party:Player[]=[];let selectedPlayerId="local";let tab="hero";let privateDraw:Draw|null=null;let dragged:string|null=null;let expanded=false;let traitCategory:"ability"|"quality"|"trait"="ability";
-// The Owlbear GM can switch to the player view to check what players see. This only changes
-// what is displayed: permissions stay tied to the real Owlbear role, and data hidden from
-// players is still present in shared room metadata (see the Help tab).
-type ViewMode="narrator"|"player";
-const VIEW_KEY="nte-mvp-view";
-const readViewMode=():ViewMode=>{try{return localStorage.getItem(VIEW_KEY)==="player"?"player":"narrator"}catch{return "narrator"}};
-let viewMode:ViewMode=readViewMode();
-const NARRATOR_TABS=["gm","npcs","fates"];
-const canNarrate=()=>self.role==="GM";
-const narratorView=()=>canNarrate()&&viewMode==="narrator";
-function setViewMode(next:ViewMode){viewMode=next;try{localStorage.setItem(VIEW_KEY,next)}catch{/* view choice is not persisted when storage is blocked */}if(!narratorView()&&NARRATOR_TABS.includes(tab))tab="hero";render()}
-function viewSwitch(){
- if(!canNarrate())return "";
- const c=t();
- return `<div class="view-bar"><span id="view-label">${c.view}</span><div class="view-switch" role="group" aria-labelledby="view-label"><button data-view="narrator" class="${viewMode==="narrator"?"active":""}" aria-pressed="${viewMode==="narrator"}">${c.narratorView}</button><button data-view="player" class="${viewMode==="player"?"active":""}" aria-pressed="${viewMode==="player"}">${c.playerView}</button></div></div>`;
-}
-const t=()=>ui[language];
-const esc=(s:string)=>s.replace(/[&<>'"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;",'"':"&quot;"}[c]!));
-const uid=()=>crypto.randomUUID();
-function displayHero(){if(selectedPlayerId===self.id||selectedPlayerId==="local")return hero;const p=party.find(x=>x.id===selectedPlayerId);return p?normaliseHero(p.metadata[HERO_KEY]):blankHero()}
-function playerName(id:string,i:number){if(id===self.id||id==="local")return t().mine;const p=party.find(x=>x.id===id),h=p?normaliseHero(p.metadata[HERO_KEY]):blankHero();return h.name||p?.name||`${t().hero} ${i+1}`}
-async function saveHero(){hero.updatedAt=new Date().toISOString();localStorage.setItem(LOCAL_HERO,JSON.stringify(hero));if(OBR.isAvailable)await OBR.player.setMetadata({[HERO_KEY]:hero});render()}
-async function saveRoom(next:RoomState){room=next;if(OBR.isAvailable)await OBR.room.setMetadata({[ROOM_KEY]:next});render()}
-function event(type:TimelineEvent["type"],title:string,detail:string,actor=self.name,shared=true):TimelineEvent{return{id:uid(),type,title,detail,actor,createdAt:new Date().toISOString(),shared}}
-function shuffle<T>(a:T[]){a=[...a];for(let i=a.length-1;i>0;i--){const j=crypto.getRandomValues(new Uint32Array(1))[0]%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+// ---- State --------------------------------------------------------------------
 
-const campaignText={
- en:{theme:"Adventure theme",classic:"Classic",fantasy:"Fantasy",scifi:"Sci-fi",horror:"Horror / Dark fantasy",noir:"Noir / Mystery",creation:"Character creation options",creationHelp:"Choose whether each field is open, offers suggestions, or only accepts listed options. Existing entries are preserved if a list changes.",open:"Open text",suggestions:"Suggestions",restricted:"Allowed options only",archetype:"Archetype",quality:"Qualities",ability:"Abilities",trait:"Traits",optionsPlaceholder:"One option per line (up to 20)",optionsLabel:"Allowed options",importOptions:"Import a list",importHelp:"Paste one option per line or choose a .txt / .csv file. Imported options are added to the draft list; duplicates are removed.",importPlaceholder:"Paste options here, one per line",importPasted:"Add pasted options",importFile:"Import a text file",importFileTooLarge:"The file must be 100 KB or smaller.",importTooLarge:"The pasted list must be 100 KB or smaller.",importEmpty:"No options found. Enter one option per line.",importInvalid:"Import would exceed 20 options or include an option longer than 80 characters.",importReadError:"Unable to read this file.",importAdded:"Added {count} option(s) to the draft. Save character rules to apply.",importDuplicates:"All imported options are already in the list.",saveRules:"Save character rules",invalidRules:"Each list can contain up to 20 unique options, with no option longer than 80 characters.",invalidChoice:"Choose an option from the narrator's allowed list.",legacyOptions:"Some existing character options are not on the current allowed lists. Update them with the narrator.",noOptions:"No allowed options are configured for this field yet.",selectOption:"Choose an option",ruleMode:"Option mode",optionType:"Character option type",entryPlaceholder:"Enter an option",roomLimit:"Room metadata is full; shorten some lists before saving."},
- it:{theme:"Tema dell’avventura",classic:"Classico",fantasy:"Fantasy",scifi:"Fantascienza",horror:"Horror / Dark fantasy",noir:"Noir / Mistero",creation:"Opzioni creazione personaggio",creationHelp:"Per ogni campo scegli testo libero, suggerimenti o solo opzioni consentite. Le voci esistenti vengono conservate se una lista cambia.",open:"Testo libero",suggestions:"Suggerimenti",restricted:"Solo opzioni consentite",archetype:"Archetipo",quality:"Qualità",ability:"Abilità",trait:"Tratti",optionsPlaceholder:"Un’opzione per riga (massimo 20)",optionsLabel:"Opzioni consentite",importOptions:"Importa una lista",importHelp:"Incolla un’opzione per riga o scegli un file .txt / .csv. Le opzioni importate si aggiungono alla bozza; i duplicati vengono rimossi.",importPlaceholder:"Incolla le opzioni, una per riga",importPasted:"Aggiungi opzioni incollate",importFile:"Importa un file di testo",importFileTooLarge:"Il file deve essere di 100 KB o meno.",importTooLarge:"La lista incollata deve essere di 100 KB o meno.",importEmpty:"Nessuna opzione trovata. Inserisci un’opzione per riga.",importInvalid:"L’importazione supererebbe il limite di 20 opzioni o includerebbe un’opzione oltre 80 caratteri.",importReadError:"Impossibile leggere il file.",importAdded:"Aggiunte {count} opzioni alla bozza. Salva le regole del personaggio per applicarle.",importDuplicates:"Le opzioni importate sono gia presenti nella lista.",saveRules:"Salva regole personaggio",invalidRules:"Ogni lista può contenere al massimo 20 opzioni uniche, ciascuna non più lunga di 80 caratteri.",invalidChoice:"Scegli un’opzione dalla lista consentita dal narratore.",legacyOptions:"Alcune opzioni esistenti non sono nella lista attuale. Aggiornale con il narratore.",noOptions:"Non sono ancora state configurate opzioni consentite per questo campo.",selectOption:"Scegli un’opzione",ruleMode:"Modalità opzioni",optionType:"Tipo di opzione del personaggio",entryPlaceholder:"Inserisci un’opzione",roomLimit:"I metadati della stanza sono pieni; riduci alcune liste prima di salvare."}
-} as const;
-const campaignCopy=()=>campaignText[language];
-const categoryLabel=(category:string)=>campaignCopy()[category as "archetype"|"quality"|"ability"|"trait"];
-function themeControl(){
- const c=campaignCopy(), labels={classic:c.classic,fantasy:c.fantasy,"sci-fi":c.scifi,horror:c.horror,noir:c.noir};
- const options=THEME_IDS.map(id=>`<option value="${id}" ${campaign.theme===id?"selected":""}>${labels[id]}</option>`).join("");
- return narratorView()||!OBR.isAvailable
-  ?`<label class="theme-control"><span>${c.theme}</span><select id="theme-select">${options}</select></label>`
-  :`<span class="theme-current">${c.theme}: ${labels[campaign.theme]}</span>`;
-}
-async function saveCampaign(next:typeof campaign){
- if(OBR.isAvailable&&self.role!=="GM")return;
- const normalized=normaliseCampaign(next);
- if(OBR.isAvailable){const metadata=await OBR.room.getMetadata(),bytes=new TextEncoder().encode(JSON.stringify({...metadata,[CAMPAIGN_KEY]:normalized})).byteLength;if(bytes>=16*1024)return alert(campaignCopy().roomLimit);await OBR.room.setMetadata({[CAMPAIGN_KEY]:normalized})}
- else localStorage.setItem(LOCAL_CAMPAIGN,JSON.stringify(normalized));
- campaign=normalized;
- render();
-}
-function creationRulesEditor(){
- const c=campaignCopy();
- return `<details class="creation-rules"><summary>${c.creation}</summary><p class="creation-rules-note">${c.creationHelp}</p><div class="creation-rule-grid">${CHARACTER_CATEGORIES.map(category=>{const rule=campaign.creationRules[category];return `<section class="creation-rule"><label for="rule-mode-${category}">${categoryLabel(category)}</label><select id="rule-mode-${category}" data-rule-mode="${category}" aria-label="${c.ruleMode}: ${categoryLabel(category)}"><option value="open" ${rule.mode==="open"?"selected":""}>${c.open}</option><option value="suggestions" ${rule.mode==="suggestions"?"selected":""}>${c.suggestions}</option><option value="restricted" ${rule.mode==="restricted"?"selected":""}>${c.restricted}</option></select><label for="rule-options-${category}">${c.optionsLabel}</label><textarea id="rule-options-${category}" data-rule-options="${category}" rows="3" maxlength="1620" placeholder="${c.optionsPlaceholder}">${esc(rule.options.join("\n"))}</textarea><details class="option-import"><summary>${c.importOptions}</summary><p>${c.importHelp}</p><textarea data-import-text="${category}" rows="3" maxlength="100000" aria-label="${c.importOptions}: ${categoryLabel(category)}" placeholder="${c.importPlaceholder}"></textarea><button type="button" class="btn" data-import-paste="${category}">${c.importPasted}</button><label for="rule-import-file-${category}">${c.importFile}</label><input id="rule-import-file-${category}" data-import-file="${category}" type="file" accept=".txt,.csv,text/plain,text/csv"><small data-import-status="${category}" role="status" aria-live="polite"></small></details></section>`}).join("")}</div><button id="save-creation-rules" class="btn primary">${c.saveRules}</button></details>`;
-}
-function isCharacterCategory(value:string|undefined):value is CharacterCategory{return CHARACTER_CATEGORIES.some(category=>category===value)}
-function setCharacterImportStatus(category:CharacterCategory,message:string){const status=document.querySelector<HTMLElement>(`[data-import-status="${category}"]`);if(!status)throw new Error(`Missing import status for ${category}`);status.textContent=message}
-function importCharacterOptions(category:CharacterCategory,source:string):boolean{
- const c=campaignCopy(),target=document.querySelector<HTMLTextAreaElement>(`[data-rule-options="${category}"]`);
- if(!target)throw new Error(`Missing options field for ${category}`);
- if(source.length>100000){setCharacterImportStatus(category,c.importTooLarge);return false}
- const result=mergeCharacterOptions(target.value,source);
- if(!result.ok){setCharacterImportStatus(category,result.reason==="empty"?c.importEmpty:c.importInvalid);return false}
- target.value=result.options.join("\n");
- setCharacterImportStatus(category,result.added?c.importAdded.replace("{count}",String(result.added)):c.importDuplicates);
- return true;
-}
-function traitAdder(){
- const c=t(),rules=campaign.creationRules,firstFree=slots.findIndex((_,index)=>!hero.traits.some(trait=>trait.slot===index));
- const defaultCategory=firstFree<0?"ability":slots[firstFree].kind;
- const hasSelectedSlot=slots.some((slot,index)=>slot.kind===traitCategory&&!hero.traits.some(trait=>trait.slot===index));
- if(!hasSelectedSlot)traitCategory=defaultCategory;
- const category=traitCategory,rule=rules[category],free=slots.some((slot,index)=>slot.kind===category&&!hero.traits.some(trait=>trait.slot===index));
- const categorySelect=(["ability","quality","trait"] as const).map(kind=>{const hasSlot=slots.some((slot,index)=>slot.kind===kind&&!hero.traits.some(trait=>trait.slot===index));return `<option value="${kind}" ${category===kind?"selected":""} ${hasSlot?"":"disabled"}>${categoryLabel(kind)}</option>`}).join("");
- let field="";
- if(rule.mode==="restricted"){
-  field=rule.options.length?`<select id="new-trait" aria-label="${categoryLabel(category)}"><option value="">${campaignCopy().selectOption}</option>${rule.options.map(option=>`<option value="${esc(option)}">${esc(option)}</option>`).join("")}</select>`:`<select id="new-trait" disabled><option>${campaignCopy().noOptions}</option></select>`;
- }else{
-  const suggestions=rule.mode==="suggestions"&&rule.options.length?` list="trait-options-${category}"`:"";
-  field=`<input id="new-trait" placeholder="${campaignCopy().entryPlaceholder}"${suggestions}>${suggestions?`<datalist id="trait-options-${category}">${rule.options.map(option=>`<option value="${esc(option)}"></option>`).join("")}</datalist>`:""}`;
- }
- return `<div class="trait-adder"><select id="trait-kind" aria-label="${campaignCopy().optionType}">${categorySelect}</select>${field}<button id="add-trait" class="btn primary" ${!free||rule.mode==="restricted"&&!rule.options.length?"disabled":""}>${c.add}</button><small class="option-hint">${rule.mode==="restricted"?campaignCopy().restricted:rule.mode==="suggestions"?campaignCopy().suggestions:campaignCopy().open}</small></div>`;
-}
-function invalidCharacterOptions(h:Hero){
- const archetypeRule=campaign.creationRules.archetype;
- return (archetypeRule.mode==="restricted"&&!isAllowedOption(archetypeRule,h.archetype)?1:0)+h.traits.filter(trait=>{const category=slots[trait.slot]?.kind;return category?campaign.creationRules[category].mode==="restricted"&&!isAllowedOption(campaign.creationRules[category],trait.label):false}).length;
-}
-function archetypeControl(h:Hero,editable:boolean){
- const c=t(),rule=campaign.creationRules.archetype,invalid=rule.mode==="restricted"&&!isAllowedOption(rule,h.archetype);
- if(editable&&rule.mode==="restricted"){
-  const legacy=h.archetype&&invalid?`<option value="${esc(h.archetype)}" selected>${esc(h.archetype)} — ${campaignCopy().legacyOptions}</option>`:"";
-  return `<select id="archetype" class="character-rule-select" aria-label="${c.archetype}" ${!rule.options.length?"disabled":""}><option value="">${campaignCopy().selectOption}</option>${legacy}${rule.options.map(option=>`<option value="${esc(option)}" ${h.archetype.toLocaleLowerCase()===option.toLocaleLowerCase()?"selected":""}>${esc(option)}</option>`).join("")}</select>`;
- }
- const suggestions=editable&&rule.mode==="suggestions"&&rule.options.length?` list="archetype-options"`:"";
- const datalist=suggestions?`<datalist id="archetype-options">${rule.options.map(option=>`<option value="${esc(option)}"></option>`).join("")}</datalist>`:"";
- return `<textarea id="archetype" placeholder="${c.archetype}"${suggestions} ${editable?"":"disabled"}>${esc(h.archetype)}</textarea>${datalist}`;
-}
-function creationWarning(h:Hero,editable:boolean){
- const invalid=invalidCharacterOptions(h);
- return editable&&invalid?`<p class="creation-warning" role="status">${campaignCopy().legacyOptions}</p>`:"";
+type ViewMode = "narrator" | "player";
+let language: Language = readLocal(LANG_KEY) === "it" ? "it" : "en";
+let viewMode: ViewMode = readLocal(VIEW_KEY) === "player" ? "player" : "narrator";
+let hero: Hero = normaliseHero(readLocalJson(LOCAL_HERO));
+let room: RoomState = normaliseRoom(undefined);
+/** Total room-metadata size as last seen from Owlbear (all keys, all extensions). */
+let roomBytes = 0;
+let campaign: CampaignConfig = DEFAULT_CAMPAIGN;
+let self = { id: "local", name: "Player", role: "PLAYER" as "PLAYER" | "GM" };
+let party: Player[] = [];
+/** True once room state has been loaded, so stale private draws can be discarded safely. */
+let loaded = false;
+let selectedPlayerId = "local";
+let tab = "hero";
+let expanded = false;
+let traitCategory: SlotKind = "ability";
+let timelineFilter = "all";
+let dragged: string | null = null;
+/** Trait selected for tap-to-move. */
+let movingTrait: string | null = null;
+/** Trait whose label is being edited in place. */
+let editingTrait: string | null = null;
+let pendingHeroImport: Hero | null = null;
+let privateDraw: Draw | null = readPrivateDraw();
+
+// ---- Small helpers ------------------------------------------------------------
+
+const t = () => ui[language];
+const m = () => messages[language];
+const campaignCopy = () => campaignText[language];
+const L = (en: string, it: string) => (language === "it" ? it : en);
+const esc = (s: string) => s.replace(/[&<>'"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[c]!);
+const uid = () => crypto.randomUUID();
+const now = () => new Date().toISOString();
+const randomIndex = (exclusiveMax: number) => crypto.getRandomValues(new Uint32Array(1))[0] % exclusiveMax;
+const formatDate = (iso: string, options: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat(language === "it" ? "it-IT" : "en-GB", options).format(new Date(iso));
+const categoryLabel = (category: string) => campaignCopy()[category as CharacterCategory];
+const canNarrate = () => self.role === "GM";
+/** The GM can switch to the player view; permissions still follow the real Owlbear role. */
+const narratorView = () => canNarrate() && viewMode === "narrator";
+const value = (selector: string) => document.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(selector)?.value ?? "";
+const checked = (selector: string) => document.querySelector<HTMLInputElement>(selector)?.checked ?? false;
+const closeLabel = () => m().close;
+const toastError = (message: string) => notify(message, "error", closeLabel());
+
+function canonicalOption(rule: CharacterRule, input: string): string {
+  if (rule.mode !== "restricted") return input;
+  return rule.options.find((option) => option.toLocaleLowerCase() === input.toLocaleLowerCase()) ?? input;
 }
 
-function render(){const c=t(),app=document.querySelector<HTMLDivElement>("#app")!;document.documentElement.lang=language;document.documentElement.dataset.theme=campaign.theme;if(!narratorView()&&NARRATOR_TABS.includes(tab))tab="hero";const tabs=["hero","test","history","rules","timeline","codex","relations","recap",...(narratorView()?NARRATOR_TABS:[]),"help"];app.innerHTML=`<main class="app ${expanded?"expanded-mode":"compact-mode"}"><header class="header"><h1>Not the End</h1><span class="status">${OBR.isAvailable?c.connected:c.preview}</span><div class="header-actions">${themeControl()}<button id="expand-window" class="expand-button">${expanded?c.shrink:c.expand}</button><div class="language-switch"><button data-lang="it" class="${language==="it"?"active":""}">ITA</button><button data-lang="en" class="${language==="en"?"active":""}">ENG</button></div></div></header>${viewSwitch()}<nav class="tabs codex-tabs">${tabs.map(k=>`<button data-tab="${k}" class="${tab===k?"active":""}">${c[k as "hero"|"test"|"history"|"rules"|"timeline"|"codex"|"gm"|"npcs"|"fates"|"relations"|"recap"|"help"]}</button>`).join("")}</nav>${tab==="hero"?sheetView():tab==="test"?testView():tab==="history"?historyView():tab==="rules"?rulesView():tab==="timeline"?timelineView():tab==="codex"?codexView():tab==="relations"?relationsView():tab==="recap"?recapView():tab==="npcs"?npcView():tab==="fates"?fateView():tab==="help"?helpView():gmView()}<footer class="footer">${c.footer}</footer></main>`;bind();bindCodex()}
-function sheetView(){const c=t(),editable=selectedPlayerId===self.id||selectedPlayerId==="local",h=displayHero(),ids=[self.id,...party.filter(p=>p.id!==self.id).map(p=>p.id)];const growth=h.growth.slice().reverse().map(x=>`<article class="growth-entry"><strong>${esc(x.trait||c.growth)}</strong><p>${esc(x.moment)}</p><small>${esc(x.session)} · ${new Intl.DateTimeFormat(language==="it"?"it-IT":"en-GB",{dateStyle:"short"}).format(new Date(x.createdAt))}</small></article>`).join("")||`<div class="empty">${language==="it"?"Nessun momento di crescita":"No growth moments"}</div>`;return `<section class="card sheet-card"><div class="sheet-switch"><label>${c.sheets}</label><div class="player-pills">${ids.map((id,i)=>`<button data-player="${id}" class="player-pill ${selectedPlayerId===id?"active":""}">${esc(playerName(id,i))}</button>`).join("")}</div></div><div class="character-sheet ${editable?"editable":"readonly"}"><aside class="sheet-left"><div class="portrait-panel"><div class="portrait-frame">${h.image?`<img src="${esc(h.image)}" alt="${esc(h.name||c.hero)}">`:`<span>${c.image}</span>`}</div>${editable?`<label class="portrait-button">${c.chooseImage}<input id="character-image" type="file" accept="image/png,image/jpeg,image/webp"></label>${h.image?`<button id="remove-image" class="portrait-remove">${c.removeImage}</button>`:""}`:""}</div><input class="sheet-name" id="name" value="${esc(h.name)}" placeholder="${c.name}" ${editable?"":"disabled"}><textarea class="sheet-risk" id="risk" placeholder="${c.risk}" ${editable?"":"disabled"}>${esc(h.risk)}</textarea><textarea class="sheet-notes large" id="notes1" placeholder="${c.notes}" ${editable?"":"disabled"}>${esc(h.notes1)}</textarea><textarea class="sheet-notes" id="notes2" placeholder="${c.notes}" ${editable?"":"disabled"}>${esc(h.notes2)}</textarea></aside><section class="sheet-centre"><div class="hive-board">${hive(h,editable)}</div><p class="hive-instruction">${editable?c.drag:c.shared}</p>${creationWarning(h,editable)}${editable?traitAdder():""}<div class="sheet-token-key"><span class="token negative"><i></i></span><span class="token positive"><i></i></span></div></section><aside class="sheet-right"><h3>${c.misfortunes}</h3><div class="misfortune-stack">${h.misfortunes.map((m,i)=>`<textarea data-misfortune="${i}" placeholder="${c.misfortunes}" ${editable?"":"disabled"}>${esc(m.label)}</textarea>`).join("")}</div><h3>${c.states}</h3><label class="state-card"><input type="checkbox" id="adrenaline" ${h.adrenaline?"checked":""} ${editable?"":"disabled"}><strong>${c.adrenaline}</strong></label><label class="state-card"><input type="checkbox" id="confusion" ${h.confusion?"checked":""} ${editable?"":"disabled"}><strong>${c.confusion}</strong></label><section class="growth-journal"><h3>${c.growth}</h3>${editable?`<input id="growth-trait" placeholder="${language==="it"?"Tratto evoluto":"Trait changed"}"><textarea id="growth-moment" placeholder="${language==="it"?"Momento significativo":"Significant moment"}"></textarea><button id="add-growth" class="btn primary full">${language==="it"?"Registra crescita":"Record growth"}</button>`:""}<div class="growth-list">${growth}</div></section></aside></div></section>`}
-const slots=[
- {x:50,y:4,kind:"ability"},{x:31,y:15,kind:"ability"},{x:69,y:15,kind:"ability"},{x:15,y:31,kind:"ability"},{x:85,y:31,kind:"ability"},
- {x:31,y:36,kind:"quality"},{x:50,y:26,kind:"quality"},{x:69,y:36,kind:"quality"},{x:31,y:57,kind:"quality"},{x:69,y:57,kind:"quality"},{x:50,y:68,kind:"quality"},
- {x:15,y:52,kind:"trait"},{x:85,y:52,kind:"trait"},{x:15,y:73,kind:"trait"},{x:85,y:73,kind:"trait"},{x:31,y:80,kind:"trait"},{x:69,y:80,kind:"trait"},{x:50,y:91,kind:"trait"}
-] as const;
-function hive(h:Hero,editable:boolean){const c=t(),archetypeRule=campaign.creationRules.archetype;return `<div class="hive-cell archetype ${archetypeRule.mode==="restricted"&&!isAllowedOption(archetypeRule,h.archetype)?"option-invalid":""}" style="--x:50;--y:48">${archetypeControl(h,editable)}</div>${slots.map((s,i)=>{const tr=h.traits.find(z=>z.slot===i),rule=campaign.creationRules[s.kind],invalid=!!tr&&rule.mode==="restricted"&&!isAllowedOption(rule,tr.label);return `<div class="hive-cell ${s.kind} ${tr?"filled":""} ${invalid?"option-invalid":""}" style="--x:${s.x};--y:${s.y}" data-slot="${i}" ${tr&&editable?`draggable="true" data-trait="${tr.id}"`:""}>${tr?`<span>${esc(tr.label)}</span>${editable?`<button data-edit="${tr.id}" title="${c.edit}">✎</button>`:""}`:`<span class="placeholder">${c[s.kind]}</span>`}</div>`}).join("")}`}
-function token(v:Token){return `<span class="token ${v}"><i></i></span>`}
-function testView(){const c=t(),a=room.active;return `<section class="card"><h2>${c.start}</h2><div class="field"><label>${c.attempt}</label><textarea id="action">${esc(a?.action||"")}</textarea></div><div class="test-grid"><div class="field"><label>${c.positive}</label><input id="positive" type="number" min="0" max="18" value="${a?.positive??3}"></div><div class="field"><label>${c.negative}</label><input id="negative" type="number" min="0" max="8" value="${a?.negative??1}"></div><div class="field"><label>${c.drawCount}</label><input id="draw-count" type="number" min="1" max="4" value="${a?.drawCount??1}"></div></div><div class="row"><button id="publish" class="btn">${a?c.update:c.share}</button><button id="clear" class="btn danger" ${!a?"disabled":""}>${c.clear}</button></div></section>${a?`<section class="card"><h2>${c.sharedTest}</h2><p><strong>${esc(a.playerName)}</strong>: ${esc(a.action)}</p><div class="bag-layout"><div class="bag">${Array(a.positive).fill(0).map(()=>token("positive")).join("")}${Array(a.negative).fill(0).map(()=>token("negative")).join("")}</div></div><p class="muted centered">${c.bag}: P ${a.positive} / N ${a.negative}</p><button id="draw" class="btn primary full">${c.draw}</button>${privateDraw?`<div class="notice">${c.private}</div><div class="drawn-row">${privateDraw.tokens.map(token).join("")}</div><button id="reveal" class="btn primary full">${c.reveal}</button>`:""}</section>`:`<div class="empty">${c.begin}</div>`}`}
-function timelineView(){
- const isGM=narratorView();
- const visible=room.timeline.filter(x=>x.shared||isGM).slice().reverse();
- const filters=["all","test","draw","complication","scene","note"];
- return `<section class="card timeline-card"><div class="timeline-heading"><h2>${language==="it"?"Cronologia sessione":"Session timeline"}</h2>${isGM?`<button id="clear-timeline" class="btn danger">${language==="it"?"Svuota":"Clear"}</button>`:""}</div>${isGM?`<div class="timeline-compose"><input id="timeline-title" placeholder="${language==="it"?"Titolo evento":"Event title"}"><textarea id="timeline-detail" placeholder="${language==="it"?"Dettagli della nota":"Note details"}"></textarea><label><input id="timeline-shared" type="checkbox" checked> ${language==="it"?"Visibile ai giocatori":"Visible to players"}</label><button id="add-timeline-note" class="btn primary">${language==="it"?"Aggiungi nota":"Add note"}</button></div>`:""}<div class="timeline-filters">${filters.map((f,i)=>`<button data-timeline-filter="${f}" class="${i===0?"active":""}">${language==="it"?({all:"Tutti",test:"Prove",draw:"Estrazioni",complication:"Complicazioni",scene:"Scena",note:"Note"} as Record<string,string>)[f]:f}</button>`).join("")}</div><div class="timeline-list">${visible.map(x=>`<article class="timeline-event type-${x.type}" data-event-type="${x.type}"><div class="timeline-dot"></div><div class="timeline-content"><div class="timeline-meta"><span>${esc(x.actor)}</span><time>${new Intl.DateTimeFormat(language==="it"?"it-IT":"en-GB",{hour:"2-digit",minute:"2-digit"}).format(new Date(x.createdAt))}</time>${!x.shared?`<b>${language==="it"?"Nascosto":"Hidden"}</b>`:""}</div><h3>${esc(x.title)}</h3>${x.detail?`<p>${esc(x.detail)}</p>`:""}${isGM?`<button data-delete-event="${x.id}" class="timeline-delete">×</button>`:""}</div></article>`).join("")||`<div class="empty">${language==="it"?"Nessun evento registrato":"No events recorded"}</div>`}</div></section>`
+function event(type: TimelineEvent["type"], title: string, detail: string, actor = self.name, shared = true): TimelineEvent {
+  return { id: uid(), type, title: clip(title, LIMITS.timelineTitle), detail: clip(detail, LIMITS.timelineDetail), actor, createdAt: now(), shared };
 }
-function codexView(){
- const isGM=narratorView();
- const categories:CodexCategory[]=["character","location","faction","item","note"];
- const labels=language==="it"
-  ?{character:"Personaggi",location:"Luoghi",faction:"Fazioni",item:"Oggetti importanti",note:"Note di sessione",all:"Tutti",private:"Nascosto ai giocatori"}
-  :{character:"Characters",location:"Locations",faction:"Factions",item:"Important items",note:"Session notes",all:"All",private:"Hidden from players"};
- const visible=room.codex.filter(x=>isGM||!x.gmOnly).slice().reverse();
- return `<section class="card codex-card"><div class="codex-heading"><h2>${language==="it"?"Codex della campagna":"Campaign Codex"}</h2></div><div class="codex-toolbar"><input id="codex-search" type="search" placeholder="${language==="it"?"Cerca nel codex":"Search the codex"}"><select id="codex-filter"><option value="all">${labels.all}</option>${categories.map(v=>`<option value="${v}">${labels[v]}</option>`).join("")}</select></div>${isGM?`<div class="codex-compose"><input id="codex-title" placeholder="${language==="it"?"Titolo":"Title"}"><select id="codex-category">${categories.map(v=>`<option value="${v}">${labels[v]}</option>`).join("")}</select><textarea id="codex-detail" placeholder="${language==="it"?"Dettagli":"Details"}"></textarea><label><input id="codex-gm-only" type="checkbox"> ${labels.private}</label><button id="add-codex-entry" class="btn primary">${language==="it"?"Aggiungi voce":"Add entry"}</button></div>`:""}<div id="codex-results" class="codex-results">${visible.map(x=>`<article class="codex-entry" data-codex-category="${x.category}" data-codex-text="${esc(`${x.title} ${x.detail}`.toLowerCase())}"><div class="codex-entry-head"><span class="codex-category">${labels[x.category]}</span>${x.gmOnly?`<b class="codex-private">${labels.private}</b>`:""}${isGM?`<button class="codex-delete" data-delete-codex="${x.id}" title="${language==="it"?"Elimina":"Delete"}">×</button>`:""}</div><h3>${esc(x.title)}</h3>${x.detail?`<p>${esc(x.detail)}</p>`:""}</article>`).join("")||`<div class="empty">${language==="it"?"Nessuna voce nel codex":"No codex entries"}</div>`}</div></section>`
-}
-function npcView(){
- if(!narratorView())return `<div class="empty">${language==="it"?"Solo per il narratore":"Narrator only"}</div>`;
- const c=language==="it";
- const visible=room.npcs.slice().reverse();
- return `<section class="card npc-card"><div class="roadmap-heading"><h2>${c?"Gestione PNG":"NPC Manager"}</h2></div><p class="notice privacy-notice">${t().hiddenNotice}</p><div class="npc-compose"><input id="npc-name" placeholder="${c?"Nome":"Name"}"><input id="npc-traits" placeholder="${c?"Tratti":"Traits"}"><input id="npc-motivation" placeholder="${c?"Motivazione":"Motivation"}"><textarea id="npc-secrets" placeholder="${c?"Segreti (GM)":"Secrets (Narrator)"}"></textarea><input id="npc-status" placeholder="${c?"Stato":"Status"}"><button id="add-npc" class="btn primary">${c?"Aggiungi PNG":"Add NPC"}</button></div><div class="npc-grid">${visible.map(x=>`<article class="npc-card-entry"><div class="npc-head"><strong>${esc(x.name)}</strong><b>${esc(x.status||"—")}</b></div><p><b>${c?"Tratti":"Traits"}:</b> ${esc(x.traits||"—")}</p><p><b>${c?"Motivazione":"Motivation"}:</b> ${esc(x.motivation||"—")}</p><p><b>${c?"Segreti":"Secrets"}:</b> ${esc(x.secrets||"—")}</p><button class="codex-delete" data-delete-npc="${x.id}" title="${c?"Elimina":"Delete"}">×</button></article>`).join("")||`<div class="empty">${c?"Nessun PNG registrato":"No NPCs recorded"}</div>`}</div></section>`;
-}
-function fateView(){
- if(!narratorView())return `<div class="empty">${language==="it"?"Solo per il narratore":"Narrator only"}</div>`;
- const c=language==="it";
- const visible=room.fateThreads.slice().reverse();
- return `<section class="card fate-card"><div class="roadmap-heading"><h2>${c?"Fili del destino":"Fate Thread Tracker"}</h2></div><div class="fate-compose"><input id="fate-title" placeholder="${c?"Titolo":"Thread title"}"><textarea id="fate-detail" placeholder="${c?"Dettagli":"Details"}"></textarea><select id="fate-status"><option value="open">${c?"Aperto":"Open"}</option><option value="progress">${c?"In corso":"In progress"}</option><option value="resolved">${c?"Risolto":"Resolved"}</option></select><input id="fate-characters" placeholder="${c?"Personaggi collegati":"Linked characters"}"><input id="fate-scene" placeholder="${c?"Scena collegata":"Linked scene"}"><button id="add-fate" class="btn primary">${c?"Aggiungi filo":"Add thread"}</button></div><div class="fate-list">${visible.map(x=>`<article class="fate-entry status-${x.status}"><div class="fate-head"><strong>${esc(x.title)}</strong><select data-fate-status="${x.id}"><option value="open" ${x.status==="open"?"selected":""}>${c?"Aperto":"Open"}</option><option value="progress" ${x.status==="progress"?"selected":""}>${c?"In corso":"In progress"}</option><option value="resolved" ${x.status==="resolved"?"selected":""}>${c?"Risolto":"Resolved"}</option></select></div><p>${esc(x.detail)}</p><small>${esc(x.characters.join(", "))||"—"} · ${esc(x.scene||"—")}</small><button class="codex-delete" data-delete-fate="${x.id}" title="${c?"Elimina":"Delete"}">×</button></article>`).join("")||`<div class="empty">${c?"Nessun filo del destino":"No fate threads"}</div>`}</div></section>`;
-}
-function relationsView(){
- const c=language==="it";
- const isGM=narratorView();
- const visible=room.relationships.filter(x=>isGM||!x.gmOnly).slice().reverse();
- return `<section class="card relations-card"><div class="roadmap-heading"><h2>${c?"Rete delle relazioni":"Relationship Web"}</h2></div>${isGM?`<div class="relation-compose"><input id="relation-from" placeholder="${c?"Personaggio o PNG":"Character or NPC"}"><input id="relation-to" placeholder="${c?"Destinatario":"Related to"}"><input id="relation-kind" placeholder="${c?"Legame (fiducia, rivalità, debito...)":"Trust, rivalry, duty..."}"><input id="relation-strength" type="range" min="-3" max="3" value="0"><label><input id="relation-gm-only" type="checkbox"> ${c?"Nascosto ai giocatori":"Hidden from players"}</label><button id="add-relation" class="btn primary">${c?"Aggiungi relazione":"Add relation"}</button></div>`:""}<div class="relationship-web">${visible.map(x=>`<article class="relationship-node"><div><strong>${esc(x.from)}</strong><span>${esc(x.kind||"—")}</span><strong>${esc(x.to)}</strong></div><b>${x.strength>0?"+":""}${x.strength}</b>${x.gmOnly?`<b class="codex-private">${c?"Nascosto":"Hidden"}</b>`:""}${isGM?`<button class="codex-delete" data-delete-relation="${x.id}" title="${c?"Elimina":"Delete"}">×</button>`:""}</article>`).join("")||`<div class="empty">${c?"Nessuna relazione registrata":"No relationships recorded"}</div>`}</div></section>`;
-}
-function recapView(){
- const c=language==="it";
- return `<section class="card recap-card"><div class="roadmap-heading"><h2>${c?"Riassunti sessione":"Session Recaps"}</h2>${narratorView()?`<button id="generate-recap" class="btn primary">${c?"Genera riassunto":"Generate recap"}</button>`:""}</div><div class="recap-list">${room.recaps.slice().reverse().map(x=>`<article class="recap-entry"><time>${new Intl.DateTimeFormat(language==="it"?"it-IT":"en-GB",{dateStyle:"medium",timeStyle:"short"}).format(new Date(x.createdAt))}</time><p>${esc(x.summary)}</p><h3>${c?"Eventi chiave":"Key events"}</h3><ul>${x.keyEvents.map(v=>`<li>${esc(v)}</li>`).join("")}</ul><h3>${c?"Domande aperte":"Outstanding questions"}</h3><ul>${x.questions.map(v=>`<li>${esc(v)}</li>`).join("")}</ul></article>`).join("")||`<div class="empty">${c?"Nessun riassunto generato":"No recaps generated"}</div>`}</div></section>`;
-}
-function gmView(){
- const c=t();
- if(!narratorView())return `<div class="empty">${language==="it"?"Solo per il narratore":"Narrator only"}</div>`;
- const a=room.active;
- const all=[{id:self.id,name:self.name,metadata:{[HERO_KEY]:hero}},...party.filter(p=>p.id!==self.id)] as Player[];
- const cards=all.map(p=>{const h=normaliseHero(p.metadata[HERO_KEY]),st=room.heroStatuses[p.id]||{outOfScene:false,gmNote:""},counts=room.misfortuneTokens[p.id]||[0,0,0,0];const mis=h.misfortunes.map((m,i)=>`<div class="gm-misfortune"><input data-misfortune-text="${p.id}:${i}" value="${esc(m.label)}" placeholder="${language==="it"?"Sventura":"Misfortune"}"><div class="misfortune-counter"><button data-misfortune-delta="${p.id}:${i}:-1">−</button><b>${counts[i]||0} N</b><button data-misfortune-delta="${p.id}:${i}:1">+</button><button data-trigger-misfortune="${p.id}:${i}" ${!m.label?"disabled":""}>${language==="it"?"Infliggi":"Inflict"}</button></div></div>`).join("");return `<article class="gm-hero-card ${st.outOfScene?"out":""}">${h.image?`<img src="${esc(h.image)}" alt="">`:`<div class="gm-avatar">${esc((h.name||p.name||"?").slice(0,1))}</div>`}<div><strong>${esc(h.name||p.name||"Hero")}</strong><small>${esc(h.archetype||"—")}</small><small>${h.misfortunes.filter(x=>x.label).length} ${language==="it"?"sventure":"misfortunes"}</small></div><label><input type="checkbox" data-scene-status="${p.id}" ${st.outOfScene?"checked":""}> ${language==="it"?"Fuori scena":"Out of scene"}</label><details class="gm-misfortune-panel"><summary>${language==="it"?"Controlli sventure":"Misfortune controls"}</summary>${mis}</details><textarea data-gm-note="${p.id}" placeholder="${language==="it"?"Nota del narratore":"Narrator note"}">${esc(st.gmNote)}</textarea></article>`}).join("");
- const complications=room.complications.map(x=>`<div class="complication ${x.spent?"spent":""}"><label><input type="checkbox" data-spend-complication="${x.id}" ${x.spent?"checked":""}> ${esc(x.text)}</label><button data-delete-complication="${x.id}">×</button></div>`).join("");
- return `<section class="card gm-console"><h2>${language==="it"?"Console narratore":"Narrator console"}</h2><p class="notice privacy-notice">${c.hiddenNotice}</p><div class="campaign-dashboard"><div><b>${language==="it"?"Sessione":"Session"}</b><input id="session-number" type="number" min="1" value="${room.sessionNumber}"></div><div><b>${language==="it"?"Scena attiva":"Active scene"}</b><input id="active-scene" value="${esc(room.activeScene)}" placeholder="${language==="it"?"Titolo della scena":"Scene title"}"></div><div><b>${language==="it"?"Fili attivi":"Active threads"}</b><span>${room.fateThreads.filter(x=>x.status!=="resolved").length}</span></div><div><b>${language==="it"?"PNG in gioco":"NPCs"}</b><span>${room.npcs.length}</span></div><div><b>${language==="it"?"Eventi recenti":"Recent events"}</b><span>${room.timeline.filter(x=>x.shared).length}</span></div></div><div class="gm-grid"><section><h3>${language==="it"?"Compositore della prova":"Test composer"}</h3>${a?`<p><strong>${esc(a.playerName)}</strong>: ${esc(a.action)}</p><div class="gm-numbers"><label>${language==="it"?"Difficoltà":"Difficulty"}<input id="gm-difficulty" type="number" min="0" max="8" value="${a.difficulty??a.negative}"></label><label>${language==="it"?"Pericolo":"Danger"}<input id="gm-danger" type="number" min="1" max="4" value="${a.danger??1}"></label></div><label class="gm-check"><input id="gm-crucial" type="checkbox" ${a.crucial?"checked":""}> ${language==="it"?"Prova cruciale":"Crucial test"}</label><label class="gm-check"><input id="gm-locked" type="checkbox" ${a.locked?"checked":""}> ${language==="it"?"Prova bloccata":"Test locked"}</label><button id="gm-save-test" class="btn primary full">${language==="it"?"Aggiorna prova":"Update test"}</button>`:`<div class="empty">${language==="it"?"Nessuna prova attiva":"No active test"}</div>`}</section><section><h3>${language==="it"?"Complicazioni":"Complications"} <span class="pool-badge">${room.complicationPool}</span></h3><div class="complication-entry"><input id="new-complication" placeholder="${language==="it"?"Descrivi una complicazione":"Describe a complication"}"><button id="add-complication" class="btn">+</button></div><div class="complication-list">${complications||`<div class="empty">${language==="it"?"Nessuna complicazione":"No complications"}</div>`}</div><div class="pool-controls"><button data-pool="-1" class="btn">− N</button><button data-pool="1" class="btn">+ N</button></div></section></div><section><h3>${language==="it"?"Panoramica eroi":"Party dashboard"}</h3><div class="gm-party">${cards}</div></section>${creationRulesEditor()}</section>`
-}
-function rulesView(){
- if(language==="it")return `<section class="card rules-card"><h2>Riassunto regole</h2><div class="rules-columns"><div><h3>Affronta una <em>prova</em></h3><p>Quando quello che stai cercando di fare potrebbe avere conseguenze negative:</p><ol><li>Descrivi ciò che fai.</li><li>Aggiungi <strong>N</strong> pari al pericolo comunicato dal narratore.</li><li>Aggiungi <strong>P</strong> pari al numero di tratti che metti in gioco.</li><li>Estrai da 1 a 4 token a tua scelta, tutti assieme e alla cieca.</li><li>Usa i <strong>P</strong> e gli <strong>N</strong> estratti per raccontare l’esito.</li></ol><h3>Token positivi (P)</h3><ul><li>Il primo P va speso per superare la prova.</li><li>Spendi P per migliorare durata, qualità o ampiezza dell’effetto.</li><li>Colloca 1 P su un tratto messo in gioco durante la prova.</li></ul><h3>Token negativi (N)</h3><ul><li>Consegna N al narratore, che imporrà una complicazione.</li><li>Colloca N sulle sventure, perché il narratore possa infliggerle.</li><li>Accumula adrenalina o confusione.</li></ul></div><div><h3><em>Rischia</em></h3><p>Quando vuoi estrarre altri token oltre a quelli già estratti durante una prova:</p><ol><li>Estrai i token necessari per arrivare a 5.</li><li>Consegna tutti gli N al narratore, che li spenderà al posto tuo.</li></ol><h3>Prova cruciale</h3><p>Affrontala quando la consideri determinante per lo sviluppo dell’eroe.</p><ol><li>Dichiarala in qualsiasi momento prima di estrarre.</li><li>Risolvi la prova e racconta come cambia l’eroe: guadagna o cambia un tratto, riceve una cicatrice oppure impara una lezione.</li></ol><h3><em>Esci di scena</em></h3><p>Se estrai N in numero uguale o maggiore al pericolo.</p><h3>La fine</h3><p>Puoi raccontare la fine dell’eroe durante una prova: svuota il sacchetto e racconta come la morte cambia la storia.</p></div></div></section>`;
- return `<section class="card rules-card"><h2>Rules reference</h2><div class="rules-columns"><div><h3>Face a <em>test</em></h3><p>When what you are trying to do could have negative consequences:</p><ol><li>Describe what you do.</li><li>Add <strong>N</strong> equal to the danger set by the narrator.</li><li>Add <strong>P</strong> equal to the number of traits you bring into play.</li><li>Draw 1 to 4 tokens of your choice, together and blindly.</li><li>Use the <strong>P</strong> and <strong>N</strong> drawn to narrate the outcome.</li></ol><h3>Positive tokens (P)</h3><ul><li>Spend the first P to overcome the test.</li><li>Spend P to improve the effect’s duration, quality or scope.</li><li>Place 1 P on a trait used during the test.</li></ul><h3>Negative tokens (N)</h3><ul><li>Give N to the narrator, who introduces a complication.</li><li>Place N on misfortunes so the narrator may inflict them.</li><li>Accumulate adrenaline or confusion.</li></ul></div><div><h3><em>Take a risk</em></h3><p>When you want to draw more tokens after already drawing during a test:</p><ol><li>Draw enough tokens to reach 5.</li><li>Give every N to the narrator, who will spend them instead of you.</li></ol><h3>Crucial test</h3><p>Face one when the test is decisive for the hero’s development.</p><ol><li>Declare it at any time before drawing.</li><li>Resolve it and narrate how the hero changes: gain or change a trait, suffer a scar, or learn a lesson.</li></ol><h3><em>Leave the scene</em></h3><p>If the number of N drawn is equal to or higher than the danger.</p><h3>The end</h3><p>You may narrate the hero’s end during a test: empty the bag and describe how the death changes the story.</p></div></div></section>`
-}
-function helpView(){
- if(language==="it")return `<section class="card help-card"><h2>Come usare l'estensione</h2><div class="help-install"><h3>Installazione</h3><ol><li>Aggiungi il manifest come estensione personalizzata in Owlbear Rodeo.</li><li>Attiva <strong>Not the End Companion</strong> nella stanza.</li><li>Ogni giocatore può aprirlo dal proprio menu delle estensioni.</li></ol><code class="help-manifest">https://simone-anedda-dev.github.io/not-the-end-owlbear/manifest.json</code><button id="copy-manifest" class="btn primary">Copia manifest</button></div><div class="help-grid"><article><h3>Come giocatore</h3><ol><li>Apri <strong>Eroe</strong> e completa la scheda: immagine, rischio, appunti e alveare.</li><li>Usa <strong>Prova</strong> per descrivere l'azione e condividere il sacchetto.</li><li>Estrai in privato, poi rivela il risultato alla stanza.</li><li>Controlla <strong>Cronologia</strong>, <strong>Codex</strong> e <strong>Crescita</strong> per seguire gli sviluppi.</li></ol></article><article><h3>Come narratore</h3><ol><li>Apri <strong>Narratore</strong> per gestione scena, complicazioni e panoramica degli eroi.</li><li>Imposta difficoltà, pericolo e prova cruciale sulla prova attiva.</li><li>Usa PNG, Fili del destino, Relazioni e Riassunti per il lavoro di campagna.</li><li>Le voci nascoste ai giocatori non compaiono nella loro vista, ma non sono segrete: chiunque nella stanza può leggerle con gli strumenti per sviluppatori del browser.</li><li>Usa il selettore <strong>Narratore / Giocatore</strong> nell'intestazione per vedere l'estensione come la vedono i giocatori.</li></ol></article><article><h3>Modalità finestra</h3><p><strong>Compatta</strong> è pensata accanto alla scena. <strong>Espandi</strong> offre più spazio per schede, tabelle e console.</p><h3>Lingua</h3><p>ITA/ENG può essere cambiato senza influire le altre persone nella stanza.</p></article><article><h3>Privacy e dati</h3><p>Le schede eroe sono salvate nei metadati giocatore di Owlbear Rodeo; tutto il resto, comprese le voci nascoste ai giocatori, nei metadati della stanza. Chiunque nella stanza riceve entrambi. Le immagini vengono ridimensionate nel browser. Non inserire dati personali sensibili.</p></article><article class="help-credits"><h3>Crediti e licenza</h3><p>Estensione amatoriale, non ufficiale e non commerciale. Codice e interfaccia originali © 2026 Simone Anedda.</p><p><em>Not the End</em> è un gioco di Claudio Pustorino (game design: Claudio Pustorino, Fabio Airoldi, Claudio Serena), pubblicato a cura di Fumble srls, e utilizza il sistema di gioco HexSys.</p><p>Include testi di regole e termini di gioco adattati dal <em>Manuale di gioco</em> di <em>Not the End</em>, rilasciato con licenza <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/it/" target="_blank" rel="noopener noreferrer">CC BY-NC-SA 3.0 IT</a>; il materiale è stato riassunto, tradotto e riorganizzato. L'estensione è rilasciata con licenza <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.it" target="_blank" rel="noopener noreferrer">CC BY-NC-SA 4.0</a>. La licenza non copre nomi e loghi dei rispettivi titolari. <a href="https://github.com/simone-anedda-dev/not-the-end-owlbear/blob/main/NOTICE.md" target="_blank" rel="noopener noreferrer">Avviso completo</a>.</p><p>Non affiliata, sponsorizzata né approvata da Claudio Pustorino, Fumble srls, Mana Project Studio o Owlbear Rodeo.</p><p>Regole complete e ufficiali: <a href="https://www.fumblegdr.it/giochi/not-the-end/" target="_blank" rel="noopener noreferrer">edizione italiana (Fumble)</a> · <a href="https://www.drivethrurpg.com/en/product/369261/Not-The-End--Corebook" target="_blank" rel="noopener noreferrer">edizione inglese (Mana Project Studio)</a>.</p></article></div></section>`;
- return `<section class="card help-card"><h2>How to use the extension</h2><div class="help-install"><h3>Installation</h3><ol><li>Add the manifest as a custom extension in Owlbear Rodeo.</li><li>Enable <strong>Not the End Companion</strong> in the room.</li><li>Each player can open it from the room extension menu.</li></ol><code class="help-manifest">https://simone-anedda-dev.github.io/not-the-end-owlbear/manifest.json</code><button id="copy-manifest" class="btn primary">Copy manifest URL</button></div><div class="help-grid"><article><h3>As a player</h3><ol><li>Open <strong>Hero</strong> and complete the sheet: image, risk, notes, and hive.</li><li>Use <strong>Test</strong> to describe the action and share the bag.</li><li>Draw privately, then reveal the result to the room.</li><li>Use <strong>History</strong>, <strong>Codex</strong>, and <strong>Growth</strong> to track developments.</li></ol></article><article><h3>As narrator</h3><ol><li>Open <strong>Narrator</strong> to manage the scene, complications, and party status.</li><li>Set difficulty, danger, and crucial-test settings on the active test.</li><li>Use NPCs, Fate threads, Relationships, and Recaps for campaign work.</li><li>Entries hidden from players are left out of their view, but they are not secret: anyone in the room can read them with browser developer tools.</li><li>Use the <strong>Narrator / Player</strong> switch in the header to see the extension as players see it.</li></ol></article><article><h3>Window modes</h3><p><strong>Compact</strong> is designed beside the Owlbear scene. <strong>Expanded</strong> provides more room for sheets, tables, and the console.</p><h3>Language</h3><p>ITA/ENG can be changed independently from other people in the room.</p></article><article><h3>Privacy and data</h3><p>Hero sheets are stored in Owlbear Rodeo player metadata; everything else, including entries hidden from players, is stored in room metadata. Everyone in the room receives both. Images are resized in the browser. Do not store sensitive personal information.</p></article><article class="help-credits"><h3>Credits and licence</h3><p>Unofficial, non-commercial, fan-made extension. Original code and interface © 2026 Simone Anedda.</p><p><em>Not the End</em> is a game by Claudio Pustorino (game design: Claudio Pustorino, Fabio Airoldi, Claudio Serena), published by Fumble srls, and uses the HexSys game system.</p><p>Includes rules text and game terms adapted from the <em>Not the End</em> rulebook, released under <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/it/" target="_blank" rel="noopener noreferrer">CC BY-NC-SA 3.0 IT</a>; the material was summarised, translated, and reorganised. This extension is licensed under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC-SA 4.0</a>. The licence does not cover the names and logos of their respective owners. <a href="https://github.com/simone-anedda-dev/not-the-end-owlbear/blob/main/NOTICE.md" target="_blank" rel="noopener noreferrer">Full notice</a>.</p><p>Not affiliated with, sponsored by, or endorsed by Claudio Pustorino, Fumble srls, Mana Project Studio, or Owlbear Rodeo.</p><p>Complete and authoritative rules: <a href="https://www.fumblegdr.it/giochi/not-the-end/" target="_blank" rel="noopener noreferrer">Italian edition (Fumble)</a> · <a href="https://www.drivethrurpg.com/en/product/369261/Not-The-End--Corebook" target="_blank" rel="noopener noreferrer">English edition (Mana Project Studio)</a>.</p></article></div></section>`;
-}
-function historyView(){const c=t();return `<section class="card"><h2>${c.results}</h2>${room.history.slice().reverse().map(d=>`<article class="entry"><strong>${esc(d.playerName)}</strong> ${c.drew}<div class="drawn-row compact">${d.tokens.map(token).join("")}</div><span class="muted">${esc(d.action)} · ${new Intl.DateTimeFormat(language==="it"?"it-IT":"en-GB",{dateStyle:"short",timeStyle:"short"}).format(new Date(d.revealedAt))}</span></article>`).join("")||`<div class="empty">${c.none}</div>`}</section>`}
 
-function bindCodex(){
- const q=<T extends HTMLElement>(s:string)=>document.querySelector<T>(s);
- q<HTMLInputElement>("#add-codex-entry")?.addEventListener("click",async()=>{
-  if(self.role!=="GM")return;
-  const title=q<HTMLInputElement>("#codex-title")!.value.trim();
-  const detail=q<HTMLTextAreaElement>("#codex-detail")!.value.trim();
-  const category=q<HTMLSelectElement>("#codex-category")!.value as CodexCategory;
-  const gmOnly=q<HTMLInputElement>("#codex-gm-only")!.checked;
-  if(!title)return;
-  room.codex=[...room.codex,{id:uid(),category,title,detail,gmOnly,updatedAt:new Date().toISOString()}].slice(-50);
-  await saveRoom({...room});
- });
- document.querySelectorAll<HTMLElement>("[data-delete-codex]").forEach(x=>x.onclick=async()=>{
-  if(self.role!=="GM")return;
-  await saveRoom({...room,codex:room.codex.filter(v=>v.id!==x.dataset.deleteCodex)});
- });
- const applyFilter=()=>{
-  const query=q<HTMLInputElement>("#codex-search")?.value.trim().toLowerCase()||"";
-  const category=q<HTMLSelectElement>("#codex-filter")?.value||"all";
-  document.querySelectorAll<HTMLElement>("[data-codex-text]").forEach(x=>{
-   const categoryMatches=category==="all"||x.dataset.codexCategory===category;
-   const queryMatches=!query||x.dataset.codexText?.includes(query);
-   x.hidden=!categoryMatches||!queryMatches;
+function heroOf(playerId: string): Hero {
+  if (playerId === self.id || playerId === "local") return hero;
+  const player = party.find((p) => p.id === playerId);
+  return player ? normaliseHero(player.metadata[HERO_KEY]) : blankHero();
+}
+
+function displayHero(): Hero {
+  if (selectedPlayerId !== self.id && selectedPlayerId !== "local" && !party.some((p) => p.id === selectedPlayerId)) selectedPlayerId = self.id;
+  return heroOf(selectedPlayerId);
+}
+
+function playerName(id: string, index: number): string {
+  if (id === self.id || id === "local") return t().mine;
+  const player = party.find((p) => p.id === id);
+  return heroOf(id).name || player?.name || `${t().hero} ${index + 1}`;
+}
+
+// ---- Persistence --------------------------------------------------------------
+
+function readPrivateDraw(): Draw | null {
+  // Reuse the history normaliser to validate the stored draw.
+  return normaliseRoom({ history: [readLocalJson(PRIVATE_DRAW_KEY)] }).history[0] ?? null;
+}
+
+function setPrivateDraw(next: Draw | null): void {
+  privateDraw = next;
+  if (next) writeLocal(PRIVATE_DRAW_KEY, JSON.stringify(next));
+  else removeLocal(PRIVATE_DRAW_KEY);
+}
+
+let heroWrite: Promise<void> = Promise.resolve();
+
+/** Saves the hero locally and shares it through player metadata. */
+async function saveHero(): Promise<void> {
+  hero.updatedAt = now();
+  writeLocal(LOCAL_HERO, JSON.stringify(hero));
+  render();
+  if (!OBR.isAvailable) return;
+  const snapshot = structuredClone(hero);
+  heroWrite = heroWrite.then(async () => {
+    try {
+      await OBR.player.setMetadata({ [HERO_KEY]: snapshot });
+    } catch (error) {
+      console.error("Unable to share hero", error);
+      toastError(m().heroSaveFailed);
+    }
   });
- };
- q<HTMLInputElement>("#codex-search")?.addEventListener("input",applyFilter);
- q<HTMLSelectElement>("#codex-filter")?.addEventListener("change",applyFilter);
+  await heroWrite;
 }
 
-function imageData(file:File):Promise<string>{return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(reader.error);reader.onload=()=>{const img=new Image();img.onerror=()=>reject(new Error("Invalid image"));img.onload=()=>{const max=320,scale=Math.min(1,max/Math.max(img.width,img.height)),canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));const ctx=canvas.getContext("2d")!;ctx.drawImage(img,0,0,canvas.width,canvas.height);resolve(canvas.toDataURL("image/jpeg",.72))};img.src=String(reader.result)};reader.readAsDataURL(file)})}
-function bind(){const q=<T extends HTMLElement>(s:string)=>document.querySelector<T>(s);
-q<HTMLSelectElement>("#theme-select")?.addEventListener("change",async e=>{const value=(e.target as HTMLSelectElement).value;if(isThemeId(value))await saveCampaign({...campaign,theme:value})});
-q<HTMLSelectElement>("#trait-kind")?.addEventListener("change",e=>{const value=(e.target as HTMLSelectElement).value;if(value==="ability"||value==="quality"||value==="trait"){traitCategory=value;render()}});
-document.querySelectorAll<HTMLButtonElement>("[data-import-paste]").forEach(button=>button.addEventListener("click",()=>{const category=button.dataset.importPaste;if(!isCharacterCategory(category))throw new Error("Invalid character category for pasted options");const source=q<HTMLTextAreaElement>(`[data-import-text="${category}"]`);if(!source)throw new Error(`Missing pasted options field for ${category}`);if(importCharacterOptions(category,source.value))source.value=""}));document.querySelectorAll<HTMLInputElement>("[data-import-file]").forEach(input=>input.addEventListener("change",async()=>{const category=input.dataset.importFile;if(!isCharacterCategory(category))throw new Error("Invalid character category for imported file");const file=input.files?.[0];if(!file)return;if(file.size>100000){setCharacterImportStatus(category,campaignCopy().importFileTooLarge);input.value="";return}let contents:string;try{contents=await file.text()}catch(error){console.error("Unable to read character option file",error);setCharacterImportStatus(category,campaignCopy().importReadError);input.value="";return}importCharacterOptions(category,contents);input.value=""}));q("#save-creation-rules")?.addEventListener("click",async()=>{if(self.role!=="GM")return;const creationRules={...campaign.creationRules};for(const category of CHARACTER_CATEGORIES){const mode=q<HTMLSelectElement>(`[data-rule-mode="${category}"]`)?.value,raw=q<HTMLTextAreaElement>(`[data-rule-options="${category}"]`)?.value||"",options=raw.split(/\r?\n/).map(option=>option.trim()).filter(Boolean),unique=options.filter((option,index,list)=>list.findIndex(value=>value.toLocaleLowerCase()===option.toLocaleLowerCase())===index);if(options.length>20||unique.some(option=>option.length>80)||options.length!==unique.length)return alert(campaignCopy().invalidRules);if(mode!=="open"&&mode!=="suggestions"&&mode!=="restricted")return;creationRules[category]={mode,options:unique}}await saveCampaign({...campaign,creationRules})});
-q("#copy-manifest")?.addEventListener("click",async()=>{const manifestUrl="https://simone-anedda-dev.github.io/not-the-end-owlbear/manifest.json";try{await navigator.clipboard.writeText(manifestUrl);const button=q<HTMLButtonElement>("#copy-manifest");if(button){button.textContent=language==="it"?"Copiato":"Copied";button.disabled=true}}catch{prompt(language==="it"?"Copia questo manifest":"Copy this manifest",manifestUrl)}});
-document.querySelectorAll<HTMLElement>("[data-lang]").forEach(x=>x.onclick=()=>{language=x.dataset.lang as Language;localStorage.setItem(LANG_KEY,language);render()});document.querySelectorAll<HTMLElement>("[data-player]").forEach(x=>x.onclick=()=>{selectedPlayerId=x.dataset.player!;render()});q<HTMLInputElement>("#character-image")?.addEventListener("change",async e=>{const file=(e.target as HTMLInputElement).files?.[0];if(!file)return;try{hero.image=await imageData(file);await saveHero()}catch{alert("Unable to read image")}});q("#remove-image")?.addEventListener("click",async()=>{hero.image="";await saveHero()});q("#gm-save-test")?.addEventListener("click",async()=>{if(!room.active)return;room.active.difficulty=+q<HTMLInputElement>("#gm-difficulty")!.value;room.active.danger=+q<HTMLInputElement>("#gm-danger")!.value;room.active.crucial=q<HTMLInputElement>("#gm-crucial")!.checked;room.active.locked=q<HTMLInputElement>("#gm-locked")!.checked;room.active.negative=room.active.difficulty;await saveRoom({...room})});q<HTMLInputElement>("#session-number")?.addEventListener("change",async e=>{room.sessionNumber=Math.max(1,+(e.target as HTMLInputElement).value||1);await saveRoom({...room})});q<HTMLInputElement>("#active-scene")?.addEventListener("change",async e=>{room.activeScene=(e.target as HTMLInputElement).value.trim();await saveRoom({...room})});q("#add-npc")?.addEventListener("click",async()=>{if(self.role!=="GM")return;const name=q<HTMLInputElement>("#npc-name")!.value.trim();if(!name)return;room.npcs=[...room.npcs,{id:uid(),name,portrait:"",traits:q<HTMLInputElement>("#npc-traits")!.value.trim(),motivation:q<HTMLInputElement>("#npc-motivation")!.value.trim(),secrets:q<HTMLTextAreaElement>("#npc-secrets")!.value.trim(),status:q<HTMLInputElement>("#npc-status")!.value.trim(),gmOnly:true,updatedAt:new Date().toISOString()}].slice(-50);await saveRoom({...room})});document.querySelectorAll<HTMLElement>("[data-delete-npc]").forEach(x=>x.onclick=async()=>{room.npcs=room.npcs.filter(v=>v.id!==x.dataset.deleteNpc);await saveRoom({...room})});q("#add-fate")?.addEventListener("click",async()=>{if(self.role!=="GM")return;const title=q<HTMLInputElement>("#fate-title")!.value.trim();if(!title)return;room.fateThreads=[...room.fateThreads,{id:uid(),title,detail:q<HTMLTextAreaElement>("#fate-detail")!.value.trim(),status:q<HTMLSelectElement>("#fate-status")!.value as FateThread["status"],characters:q<HTMLInputElement>("#fate-characters")!.value.split(",").map(v=>v.trim()).filter(Boolean),scene:q<HTMLInputElement>("#fate-scene")!.value.trim(),updatedAt:new Date().toISOString()}].slice(-50);await saveRoom({...room})});document.querySelectorAll<HTMLSelectElement>("[data-fate-status]").forEach(x=>x.onchange=async()=>{const thread=room.fateThreads.find(v=>v.id===x.dataset.fateStatus);if(thread){thread.status=x.value as FateThread["status"];thread.updatedAt=new Date().toISOString();await saveRoom({...room})}});document.querySelectorAll<HTMLElement>("[data-delete-fate]").forEach(x=>x.onclick=async()=>{room.fateThreads=room.fateThreads.filter(v=>v.id!==x.dataset.deleteFate);await saveRoom({...room})});q("#add-relation")?.addEventListener("click",async()=>{if(self.role!=="GM")return;const from=q<HTMLInputElement>("#relation-from")!.value.trim(),to=q<HTMLInputElement>("#relation-to")!.value.trim();if(!from||!to)return;room.relationships=[...room.relationships,{id:uid(),from,to,kind:q<HTMLInputElement>("#relation-kind")!.value.trim(),strength:+q<HTMLInputElement>("#relation-strength")!.value,gmOnly:q<HTMLInputElement>("#relation-gm-only")!.checked,updatedAt:new Date().toISOString()}].slice(-100);await saveRoom({...room})});document.querySelectorAll<HTMLElement>("[data-delete-relation]").forEach(x=>x.onclick=async()=>{room.relationships=room.relationships.filter(v=>v.id!==x.dataset.deleteRelation);await saveRoom({...room})});q("#generate-recap")?.addEventListener("click",async()=>{if(self.role!=="GM")return;const recent=room.timeline.filter(x=>x.shared).slice(-12).reverse(),keyEvents=recent.map(x=>`${x.title}: ${x.detail}`.trim()).slice(0,5),questions=room.fateThreads.filter(x=>x.status!=="resolved").map(x=>x.title),summary=room.activeScene?(language==="it"?`Sessione ${room.sessionNumber} — ${room.activeScene}.`:`Session ${room.sessionNumber} — ${room.activeScene}.`):(language==="it"?`Sessione ${room.sessionNumber}.`:`Session ${room.sessionNumber}.`);room.recaps=[...room.recaps,{id:uid(),summary,keyEvents,questions,createdAt:new Date().toISOString()}].slice(-20);await saveRoom({...room})});q("#add-complication")?.addEventListener("click",async()=>{const el=q<HTMLInputElement>("#new-complication")!,text=el.value.trim();if(text){room.complications.push({id:uid(),text,spent:false,createdAt:new Date().toISOString()});room.timeline.push(event("complication",language==="it"?"Complicazione aggiunta":"Complication added",text));await saveRoom({...room,timeline:room.timeline.slice(-100)})}});document.querySelectorAll<HTMLInputElement>("[data-spend-complication]").forEach(x=>x.onchange=async()=>{const item=room.complications.find(v=>v.id===x.dataset.spendComplication);if(item){item.spent=x.checked;await saveRoom({...room})}});document.querySelectorAll<HTMLElement>("[data-delete-complication]").forEach(x=>x.onclick=async()=>{room.complications=room.complications.filter(v=>v.id!==x.dataset.deleteComplication);await saveRoom({...room})});document.querySelectorAll<HTMLElement>("[data-pool]").forEach(x=>x.onclick=async()=>{room.complicationPool=Math.max(0,room.complicationPool+Number(x.dataset.pool));await saveRoom({...room})});document.querySelectorAll<HTMLInputElement>("[data-scene-status]").forEach(x=>x.onchange=async()=>{const id=x.dataset.sceneStatus!;room.heroStatuses[id]={...(room.heroStatuses[id]||{gmNote:""}),outOfScene:x.checked};const target=party.find(p=>p.id===id),targetHero=id===self.id?hero:target?normaliseHero(target.metadata[HERO_KEY]):blankHero();room.timeline.push(event("scene",x.checked?(language==="it"?"Fuori scena":"Left the scene"):(language==="it"?"Rientra in scena":"Returned to the scene"),targetHero.name||target?.name||"Hero"));await saveRoom({...room,timeline:room.timeline.slice(-100)})});document.querySelectorAll<HTMLTextAreaElement>("[data-gm-note]").forEach(x=>x.onchange=async()=>{const id=x.dataset.gmNote!;room.heroStatuses[id]={...(room.heroStatuses[id]||{outOfScene:false}),gmNote:x.value};await saveRoom({...room})});document.querySelectorAll<HTMLInputElement>("[data-misfortune-text]").forEach(x=>x.onchange=async()=>{const [playerId,indexText]=x.dataset.misfortuneText!.split(":"),index=Number(indexText);if(playerId===self.id){hero.misfortunes[index].label=x.value;await saveHero()}else{alert(language==="it"?"La modifica diretta delle schede degli altri giocatori richiede che il giocatore aggiorni la propria scheda. Puoi comunque assegnare token e infliggere la sventura.":"Directly editing another player's sheet requires that player to update their sheet. You can still assign tokens and inflict the misfortune.")}});document.querySelectorAll<HTMLElement>("[data-misfortune-delta]").forEach(x=>x.onclick=async()=>{const [playerId,indexText,deltaText]=x.dataset.misfortuneDelta!.split(":"),index=Number(indexText),delta=Number(deltaText),counts=[...(room.misfortuneTokens[playerId]||[0,0,0,0])];counts[index]=Math.max(0,(counts[index]||0)+delta);room.misfortuneTokens[playerId]=counts;await saveRoom({...room})});document.querySelectorAll<HTMLElement>("[data-trigger-misfortune]").forEach(x=>x.onclick=async()=>{const [playerId,indexText]=x.dataset.triggerMisfortune!.split(":"),index=Number(indexText),target=playerId===self.id?hero:normaliseHero(party.find(p=>p.id===playerId)?.metadata[HERO_KEY]),misfortune=target.misfortunes[index],counts=[...(room.misfortuneTokens[playerId]||[0,0,0,0])];if(!misfortune?.label)return;const used=Math.max(1,counts[index]||0);counts[index]=0;room.misfortuneTokens[playerId]=counts;room.timeline.push(event("complication",language==="it"?"Sventura inflitta":"Misfortune inflicted",`${target.name||"Hero"}: ${misfortune.label} (${used} N)`,self.name,true));await saveRoom({...room,timeline:room.timeline.slice(-100)})});q("#add-timeline-note")?.addEventListener("click",async()=>{const title=q<HTMLInputElement>("#timeline-title")!.value.trim(),detail=q<HTMLTextAreaElement>("#timeline-detail")!.value.trim(),shared=q<HTMLInputElement>("#timeline-shared")!.checked;if(title){await saveRoom({...room,timeline:[...room.timeline,event("note",title,detail,self.name,shared)].slice(-100)})}});q("#clear-timeline")?.addEventListener("click",async()=>{if(confirm(language==="it"?"Svuotare la cronologia della sessione?":"Clear the session timeline?"))await saveRoom({...room,timeline:[]})});document.querySelectorAll<HTMLElement>("[data-delete-event]").forEach(x=>x.onclick=async()=>{await saveRoom({...room,timeline:room.timeline.filter(v=>v.id!==x.dataset.deleteEvent)})});document.querySelectorAll<HTMLElement>("[data-timeline-filter]").forEach(x=>x.onclick=()=>{const f=x.dataset.timelineFilter!;document.querySelectorAll<HTMLElement>("[data-timeline-filter]").forEach(b=>b.classList.toggle("active",b===x));document.querySelectorAll<HTMLElement>("[data-event-type]").forEach(e=>e.hidden=f!=="all"&&e.dataset.eventType!==f)});const fields:Array<[string,keyof Hero]> =[["#name","name"],["#risk","risk"],["#notes1","notes1"],["#notes2","notes2"],["#archetype","archetype"]];fields.forEach(([sel,key])=>q<HTMLInputElement|HTMLTextAreaElement|HTMLSelectElement>(sel)?.addEventListener("change",async e=>{const value=(e.target as HTMLInputElement).value;if(key==="archetype"&&value&&!isAllowedOption(campaign.creationRules.archetype,value))return alert(campaignCopy().invalidChoice);(hero[key] as string)=value;await saveHero()}));document.querySelectorAll<HTMLTextAreaElement>("[data-misfortune]").forEach(x=>x.onchange=async()=>{hero.misfortunes[+x.dataset.misfortune!].label=x.value;await saveHero()});q<HTMLInputElement>("#adrenaline")?.addEventListener("change",async e=>{hero.adrenaline=(e.target as HTMLInputElement).checked;await saveHero()});q("#add-growth")?.addEventListener("click",async()=>{const trait=q<HTMLInputElement>("#growth-trait")!.value.trim(),moment=q<HTMLTextAreaElement>("#growth-moment")!.value.trim();if(!trait&&!moment)return;hero.growth=[...hero.growth,{id:uid(),moment:moment||trait,trait,session:`${language==="it"?"Sessione":"Session"} ${room.sessionNumber}`,createdAt:new Date().toISOString()}].slice(-50);await saveHero()});q<HTMLInputElement>("#confusion")?.addEventListener("change",async e=>{hero.confusion=(e.target as HTMLInputElement).checked;await saveHero()});q("#add-trait")?.addEventListener("click",async()=>{const el=q<HTMLInputElement|HTMLSelectElement>("#new-trait"),label=el?.value.trim()||"",free=slots.findIndex((slot,index)=>slot.kind===traitCategory&&!hero.traits.some(trait=>trait.slot===index)),rule=campaign.creationRules[traitCategory];if(!label||free<0)return;if(!isAllowedOption(rule,label))return alert(campaignCopy().invalidChoice);const canonical=rule.mode==="restricted"?rule.options.find(option=>option.toLocaleLowerCase()===label.toLocaleLowerCase())||label:label;hero.traits.push({id:uid(),label:canonical,slot:free});await saveHero()});document.querySelectorAll<HTMLElement>("[data-edit]").forEach(x=>x.onclick=async e=>{e.stopPropagation();const tr=hero.traits.find(z=>z.id===x.dataset.edit);if(!tr)return;const category=slots[tr.slot]?.kind;if(!category)return;const rule=campaign.creationRules[category],hint=rule.mode==="restricted"?`\n${campaignCopy().restricted}: ${rule.options.join(", ")}`:"",next=prompt(`${t().edit}${hint}`,tr.label);if(next===null)return;const value=next.trim();if(!value){hero.traits=hero.traits.filter(z=>z.id!==tr.id);await saveHero();return}if(!isAllowedOption(rule,value))return alert(campaignCopy().invalidChoice);tr.label=rule.mode==="restricted"?(rule.options.find(option=>option.toLocaleLowerCase()===value.toLocaleLowerCase())||value):value;await saveHero()});document.querySelectorAll<HTMLElement>("[data-trait]").forEach(x=>x.ondragstart=e=>{dragged=x.dataset.trait!;e.dataTransfer!.effectAllowed="move"});document.querySelectorAll<HTMLElement>("[data-slot]").forEach(x=>{x.ondragover=e=>e.preventDefault();x.ondrop=async e=>{e.preventDefault();if(!dragged)return;const moving=hero.traits.find(z=>z.id===dragged),target=hero.traits.find(z=>z.slot===+x.dataset.slot!);if(!moving)return;const old=moving.slot,next=+x.dataset.slot!,movingRule=campaign.creationRules[slots[next].kind],targetRule=target?campaign.creationRules[slots[old].kind]:null;if(!isAllowedOption(movingRule,moving.label)||target&&targetRule&&!isAllowedOption(targetRule,target.label)){dragged=null;return alert(campaignCopy().invalidChoice)}moving.slot=next;if(target)target.slot=old;dragged=null;await saveHero()}});q("#publish")?.addEventListener("click",async()=>{const action=q<HTMLTextAreaElement>("#action")!.value.trim(),positive=+q<HTMLInputElement>("#positive")!.value,negative=+q<HTMLInputElement>("#negative")!.value,drawCount=+q<HTMLInputElement>("#draw-count")!.value;if(!action||positive+negative<1||drawCount<1||drawCount>4||drawCount>positive+negative)return alert(t().invalid);privateDraw=null;const active={playerId:self.id,playerName:hero.name||self.name,action,positive,negative,drawCount,difficulty:room.active?.difficulty??negative,danger:room.active?.danger??1,crucial:room.active?.crucial??false,locked:room.active?.locked??false};await saveRoom({...room,active,timeline:[...room.timeline,event("test",language==="it"?"Prova condivisa":"Test shared",action,active.playerName)].slice(-100)})});q("#clear")?.addEventListener("click",async()=>{privateDraw=null;const next={...room};delete next.active;await saveRoom(next)});q("#draw")?.addEventListener("click",()=>{const a=room.active!,bag=[...Array(a.positive).fill("positive"),...Array(a.negative).fill("negative")] as Token[];privateDraw={...a,id:uid(),tokens:shuffle(bag).slice(0,a.drawCount),revealedAt:new Date().toISOString()};render()});q("#reveal")?.addEventListener("click",async()=>{if(!privateDraw)return;const d=privateDraw;privateDraw=null;const p=d.tokens.filter(x=>x==="positive").length,n=d.tokens.filter(x=>x==="negative").length;await saveRoom({...room,history:[...room.history,d].slice(-20),complicationPool:room.complicationPool+n,timeline:[...room.timeline,event("draw",language==="it"?"Estrazione rivelata":"Draw revealed",`P ${p} / N ${n} · ${d.action}`,d.playerName)].slice(-100)})})}
+let roomWrite: Promise<unknown> = Promise.resolve();
 
-async function start(){if(!OBR.isAvailable){const local=localStorage.getItem(LOCAL_CAMPAIGN);if(local)campaign=normaliseCampaign(JSON.parse(local));render();return}await new Promise<void>(r=>OBR.onReady(()=>r()));self={id:OBR.player.id,name:await OBR.player.getName(),role:await OBR.player.getRole()};selectedPlayerId=self.id;const [rm,pm,players]=await Promise.all([OBR.room.getMetadata(),OBR.player.getMetadata(),OBR.party.getPlayers()]);room=normaliseRoom(rm[ROOM_KEY]);campaign=normaliseCampaign(rm[CAMPAIGN_KEY]);const shared=normaliseHero(pm[HERO_KEY]);if(shared.updatedAt!==zeroDate)hero=shared;else await saveHero();party=players;OBR.room.onMetadataChange(m=>{room=normaliseRoom(m[ROOM_KEY]);campaign=normaliseCampaign(m[CAMPAIGN_KEY]);render()});OBR.party.onChange(p=>{party=p;render()});OBR.player.onChange(p=>{hero=normaliseHero(p.metadata[HERO_KEY]);render()});render()}
-document.addEventListener("click",e=>{
- const expandButton=(e.target as Element).closest<HTMLElement>("#expand-window");
- if(expandButton){
-  expanded=!expanded;
-  if(OBR.isAvailable){
-   void OBR.action.setWidth(expanded?1200:420);
-   void OBR.action.setHeight(expanded?900:680);
+function currentRoomBytes(): number {
+  return OBR.isAvailable ? roomBytes : metadataBytes({ [ROOM_KEY]: room, [CAMPAIGN_KEY]: campaign });
+}
+
+/**
+ * Applies a change to the latest room state. The change runs against a fresh copy read
+ * from Owlbear just before writing, so edits made by other people since this client
+ * last rendered are kept. Writes from this client are queued so they never overlap.
+ * Local state changes only after a successful write. Return false from `change` to
+ * cancel.
+ */
+function updateRoom(change: (draft: RoomState) => void | false): Promise<boolean> {
+  const run = async (): Promise<boolean> => {
+    try {
+      const metadata: Record<string, unknown> = OBR.isAvailable
+        ? await OBR.room.getMetadata()
+        : { [ROOM_KEY]: room, [CAMPAIGN_KEY]: campaign };
+      const draft = structuredClone(normaliseRoom(metadata[ROOM_KEY]));
+      if (change(draft) === false) return false;
+      const present = new Set([self.id, ...party.map((p) => p.id)]);
+      const fitted = fitRoomState(normaliseRoom(draft), metadata, ROOM_KEY, present);
+      if (!fitted) {
+        toastError(m().roomFull);
+        return false;
+      }
+      if (OBR.isAvailable) await OBR.room.setMetadata({ [ROOM_KEY]: fitted.state });
+      room = fitted.state;
+      roomBytes = fitted.bytes;
+      if (fitted.trimmed) notify(fill(m().trimmed, { count: fitted.trimmed }), "info", closeLabel());
+      render();
+      return true;
+    } catch (error) {
+      console.error("Unable to save room state", error);
+      toastError(m().saveFailed);
+      return false;
+    }
+  };
+  const result = roomWrite.then(run, run);
+  roomWrite = result;
+  return result;
+}
+
+async function saveCampaign(next: CampaignConfig): Promise<void> {
+  if (OBR.isAvailable && !canNarrate()) return;
+  const normalized = normaliseCampaign(next);
+  const run = async () => {
+    try {
+      if (OBR.isAvailable) {
+        const metadata = await OBR.room.getMetadata();
+        const bytes = metadataBytes({ ...metadata, [CAMPAIGN_KEY]: normalized });
+        if (bytes > ROOM_METADATA_LIMIT) {
+          toastError(campaignCopy().roomLimit);
+          return;
+        }
+        await OBR.room.setMetadata({ [CAMPAIGN_KEY]: normalized });
+        roomBytes = bytes;
+      } else {
+        writeLocal(LOCAL_CAMPAIGN, JSON.stringify(normalized));
+      }
+      campaign = normalized;
+      render();
+    } catch (error) {
+      console.error("Unable to save campaign settings", error);
+      toastError(m().saveFailed);
+    }
+  };
+  roomWrite = roomWrite.then(run, run);
+  await roomWrite;
+}
+
+function applyRoomMetadata(metadata: Record<string, unknown>): void {
+  room = normaliseRoom(metadata[ROOM_KEY]);
+  campaign = normaliseCampaign(metadata[CAMPAIGN_KEY]);
+  roomBytes = metadataBytes(metadata);
+}
+
+// ---- Rendering ----------------------------------------------------------------
+
+function setViewMode(next: ViewMode): void {
+  viewMode = next;
+  writeLocal(VIEW_KEY, next);
+  render();
+}
+
+function viewSwitch(): string {
+  if (!canNarrate()) return "";
+  const c = t();
+  const button = (mode: ViewMode, label: string) =>
+    `<button type="button" data-view="${mode}" class="${viewMode === mode ? "active" : ""}" aria-pressed="${viewMode === mode}">${label}</button>`;
+  return `<div class="view-bar"><span id="view-label">${c.view}</span><div class="view-switch" role="group" aria-labelledby="view-label">${button("narrator", c.narratorView)}${button("player", c.playerView)}</div></div>`;
+}
+
+function themeControl(): string {
+  const c = campaignCopy();
+  const labels = { classic: c.classic, fantasy: c.fantasy, "sci-fi": c.scifi, horror: c.horror, noir: c.noir };
+  const options = THEME_IDS.map((id) => `<option value="${id}" ${campaign.theme === id ? "selected" : ""}>${labels[id]}</option>`).join("");
+  return narratorView() || !OBR.isAvailable
+    ? `<label class="theme-control"><span>${c.theme}</span><select id="theme-select">${options}</select></label>`
+    : `<span class="theme-current">${c.theme}: ${labels[campaign.theme]}</span>`;
+}
+
+const TAB_LABELS = ["hero", "test", "history", "rules", "timeline", "codex", "gm", "npcs", "fates", "relations", "recap", "help"] as const;
+type TabKey = (typeof TAB_LABELS)[number];
+
+function currentView(): string {
+  switch (tab) {
+    case "hero":
+      return sheetView();
+    case "test":
+      return testView();
+    case "history":
+      return historyView();
+    case "rules":
+      return rulesView(language);
+    case "timeline":
+      return timelineView();
+    case "codex":
+      return codexView();
+    case "relations":
+      return relationsView();
+    case "recap":
+      return recapView();
+    case "npcs":
+      return npcView();
+    case "fates":
+      return fateView();
+    case "help":
+      return helpView(language);
+    default:
+      return gmView();
+  }
+}
+
+function render(): void {
+  const app = document.querySelector<HTMLDivElement>("#app");
+  if (!app) return;
+  const snapshot = captureUi(app);
+  const c = t();
+  document.documentElement.lang = language;
+  document.documentElement.dataset.theme = campaign.theme;
+  if (!narratorView() && NARRATOR_TABS.includes(tab)) tab = "hero";
+  if (loaded && privateDraw && (!room.active || room.active.revealed || room.active.testId !== privateDraw.testId)) setPrivateDraw(null);
+  const tabs = ["hero", "test", "history", "rules", "timeline", "codex", "relations", "recap", ...(narratorView() ? NARRATOR_TABS : []), "help"];
+  const langButton = (code: Language, label: string) =>
+    `<button type="button" data-lang="${code}" class="${language === code ? "active" : ""}" aria-pressed="${language === code}">${label}</button>`;
+  app.innerHTML = `<main class="app ${expanded ? "expanded-mode" : "compact-mode"}">
+<header class="header"><h1>Not the End</h1><span class="status">${OBR.isAvailable ? c.connected : c.preview}</span>
+<div class="header-actions">${themeControl()}<button type="button" id="expand-window" class="expand-button" aria-pressed="${expanded}">${expanded ? c.shrink : c.expand}</button>
+<div class="language-switch" role="group" aria-label="Language / Lingua">${langButton("it", "ITA")}${langButton("en", "ENG")}</div></div></header>
+${viewSwitch()}
+<nav class="tabs codex-tabs" role="tablist" aria-label="${m().sections}">${tabs
+    .map(
+      (k) =>
+        `<button type="button" role="tab" id="tab-${k}" aria-selected="${tab === k}" aria-controls="tab-panel" tabindex="${tab === k ? 0 : -1}" data-tab="${k}" class="${tab === k ? "active" : ""}">${c[k as TabKey]}</button>`,
+    )
+    .join("")}</nav>
+<div id="tab-panel" role="tabpanel" aria-labelledby="tab-${tab}">${currentView()}</div>
+<footer class="footer">${c.footer}</footer></main>`;
+  labelFromPlaceholders(app);
+  restoreUi(app, snapshot);
+  bind();
+  applyCodexFilter();
+}
+
+function renderLoadError(): void {
+  const app = document.querySelector<HTMLDivElement>("#app");
+  if (!app) return;
+  app.innerHTML = `<main class="app compact-mode"><header class="header"><h1>Not the End</h1></header><section class="card"><p>${m().loadError}</p><button type="button" id="reload-app" class="btn primary">${m().reload}</button></section></main>`;
+  document.querySelector("#reload-app")?.addEventListener("click", () => location.reload());
+}
+
+// ---- Hero sheet ---------------------------------------------------------------
+
+function traitAdder(): string {
+  const c = t();
+  const rules = campaign.creationRules;
+  const hasFree = (kind: SlotKind) => firstFreeSlot(hero.traits, kind) >= 0;
+  if (!hasFree(traitCategory)) {
+    const firstFree = SLOTS.findIndex((_, index) => !hero.traits.some((trait) => trait.slot === index));
+    traitCategory = firstFree < 0 ? "ability" : SLOTS[firstFree].kind;
+  }
+  const category = traitCategory;
+  const rule = rules[category];
+  const free = hasFree(category);
+  const categorySelect = (["ability", "quality", "trait"] as const)
+    .map((kind) => `<option value="${kind}" ${category === kind ? "selected" : ""} ${hasFree(kind) ? "" : "disabled"}>${categoryLabel(kind)}</option>`)
+    .join("");
+  let field: string;
+  if (rule.mode === "restricted") {
+    field = rule.options.length
+      ? `<select id="new-trait" aria-label="${categoryLabel(category)}"><option value="">${campaignCopy().selectOption}</option>${rule.options.map((option) => `<option value="${esc(option)}">${esc(option)}</option>`).join("")}</select>`
+      : `<select id="new-trait" disabled aria-label="${categoryLabel(category)}"><option>${campaignCopy().noOptions}</option></select>`;
+  } else {
+    const suggestions = rule.mode === "suggestions" && rule.options.length ? ` list="trait-options-${category}"` : "";
+    field = `<input id="new-trait" maxlength="${LIMITS.trait}" placeholder="${campaignCopy().entryPlaceholder}"${suggestions}>${suggestions ? `<datalist id="trait-options-${category}">${rule.options.map((option) => `<option value="${esc(option)}"></option>`).join("")}</datalist>` : ""}`;
+  }
+  const hint = rule.mode === "restricted" ? campaignCopy().restricted : rule.mode === "suggestions" ? campaignCopy().suggestions : campaignCopy().open;
+  return `<div class="trait-adder" data-draft-scope="trait"><select id="trait-kind" aria-label="${campaignCopy().optionType}">${categorySelect}</select>${field}<button type="button" id="add-trait" class="btn primary" ${!free || (rule.mode === "restricted" && !rule.options.length) ? "disabled" : ""}>${c.add}</button><small class="option-hint">${hint}</small></div>`;
+}
+
+function invalidCharacterOptions(h: Hero): number {
+  const archetypeRule = campaign.creationRules.archetype;
+  const archetypeInvalid = archetypeRule.mode === "restricted" && !isAllowedOption(archetypeRule, h.archetype) ? 1 : 0;
+  return (
+    archetypeInvalid +
+    h.traits.filter((trait) => {
+      const kind = SLOTS[trait.slot]?.kind;
+      return kind ? campaign.creationRules[kind].mode === "restricted" && !isAllowedOption(campaign.creationRules[kind], trait.label) : false;
+    }).length
+  );
+}
+
+function archetypeControl(h: Hero, editable: boolean): string {
+  const c = t();
+  const rule = campaign.creationRules.archetype;
+  const invalid = rule.mode === "restricted" && !isAllowedOption(rule, h.archetype);
+  if (editable && rule.mode === "restricted") {
+    const legacy = h.archetype && invalid ? `<option value="${esc(h.archetype)}" selected>${esc(h.archetype)} — ${campaignCopy().legacyOptions}</option>` : "";
+    const options = rule.options
+      .map((option) => `<option value="${esc(option)}" ${h.archetype.toLocaleLowerCase() === option.toLocaleLowerCase() ? "selected" : ""}>${esc(option)}</option>`)
+      .join("");
+    return `<select id="archetype" class="character-rule-select" aria-label="${c.archetype}" ${!rule.options.length ? "disabled" : ""}><option value="">${campaignCopy().selectOption}</option>${legacy}${options}</select>`;
+  }
+  const suggestions = editable && rule.mode === "suggestions" && rule.options.length ? ` list="archetype-options"` : "";
+  const datalist = suggestions ? `<datalist id="archetype-options">${rule.options.map((option) => `<option value="${esc(option)}"></option>`).join("")}</datalist>` : "";
+  return `<textarea id="archetype" maxlength="${LIMITS.archetype}" placeholder="${c.archetype}"${suggestions} ${editable ? "" : "disabled"}>${esc(h.archetype)}</textarea>${datalist}`;
+}
+
+function traitEditor(traitId: string, label: string, rule: CharacterRule): string {
+  if (rule.mode === "restricted") {
+    const options = rule.options.map((option) => `<option value="${esc(option)}" ${option.toLocaleLowerCase() === label.toLocaleLowerCase() ? "selected" : ""}>${esc(option)}</option>`).join("");
+    return `<select class="hex-editor" data-trait-edit="${traitId}" aria-label="${m().editTraitLabel}"><option value="">${m().removeTrait}</option>${options}</select>`;
+  }
+  return `<input class="hex-editor" data-trait-edit="${traitId}" maxlength="${LIMITS.trait}" value="${esc(label)}" aria-label="${m().editTraitLabel}">`;
+}
+
+function hive(h: Hero, editable: boolean): string {
+  const c = t();
+  const archetypeRule = campaign.creationRules.archetype;
+  const archetypeInvalid = archetypeRule.mode === "restricted" && !isAllowedOption(archetypeRule, h.archetype);
+  const moving = editable ? h.traits.find((trait) => trait.id === movingTrait) : undefined;
+  const cells = SLOTS.map((slot, index) => {
+    const trait = h.traits.find((z) => z.slot === index);
+    const rule = campaign.creationRules[slot.kind];
+    const invalid = !!trait && rule.mode === "restricted" && !isAllowedOption(rule, trait.label);
+    const editing = editable && !!trait && editingTrait === trait.id;
+    const isMoving = !!moving && trait?.id === moving.id;
+    const isTarget = !!moving && !isMoving;
+    const content = !trait
+      ? `<span class="placeholder">${c[slot.kind]}</span>`
+      : editing
+        ? traitEditor(trait.id, trait.label, rule)
+        : `<span>${esc(trait.label)}</span>${editable ? `<button type="button" class="hex-edit" data-edit="${trait.id}" title="${c.edit}" aria-label="${c.edit}: ${esc(trait.label)}">✎</button>` : ""}`;
+    const interactive = editable && !editing && (!!trait || !!moving);
+    const cellLabel = moving
+      ? isMoving
+        ? m().moveCancel
+        : `${L("Move here", "Sposta qui")}: ${c[slot.kind]}${trait ? ` (${trait.label})` : ""}`
+      : trait
+        ? `${L("Move", "Sposta")}: ${trait.label}`
+        : "";
+    const classes = ["hive-cell", slot.kind, trait ? "filled" : "", invalid ? "option-invalid" : "", isMoving ? "moving" : "", isTarget ? "drop-target" : ""].filter(Boolean).join(" ");
+    const dragAttrs = trait && editable && !editing ? ` draggable="true" data-trait="${trait.id}"` : "";
+    const roleAttrs = interactive ? ` role="button" tabindex="0" aria-label="${esc(cellLabel)}"` : "";
+    return `<div class="${classes}" style="--x:${slot.x};--y:${slot.y}" data-slot="${index}"${dragAttrs}${roleAttrs}>${content}</div>`;
+  }).join("");
+  return `<div class="hive-cell archetype ${archetypeInvalid ? "option-invalid" : ""}" style="--x:50;--y:48">${archetypeControl(h, editable)}</div>${cells}`;
+}
+
+function heroBackupControls(): string {
+  const importPanel = pendingHeroImport
+    ? `<div class="hero-import-confirm"><button type="button" id="confirm-hero-import" class="btn danger">${L("Replace my hero with", "Sostituisci il mio eroe con")} “${esc(pendingHeroImport.name || t().hero)}”</button><button type="button" id="cancel-hero-import" class="btn">${t().cancel}</button></div>`
+    : "";
+  return `<div class="hero-backup"><p class="muted">${m().heroBackupHelp}</p><div class="row"><button type="button" id="export-hero" class="btn">${m().exportHero}</button><label class="btn file-button">${m().importHero}<input id="import-hero" type="file" accept="application/json,.json"></label></div>${importPanel}</div>`;
+}
+
+function sheetView(): string {
+  const c = t();
+  const h = displayHero();
+  const editable = selectedPlayerId === self.id || selectedPlayerId === "local";
+  const disabled = editable ? "" : "disabled";
+  const ids = [self.id, ...party.filter((p) => p.id !== self.id).map((p) => p.id)];
+  const growth =
+    h.growth
+      .slice()
+      .reverse()
+      .map((x) => `<article class="growth-entry"><strong>${esc(x.trait || c.growth)}</strong><p>${esc(x.moment)}</p><small>${esc(x.session)} · ${formatDate(x.createdAt, { dateStyle: "short" })}</small></article>`)
+      .join("") || `<div class="empty">${L("No growth moments", "Nessun momento di crescita")}</div>`;
+  const pills = ids
+    .map((id, i) => `<button type="button" data-player="${esc(id)}" class="player-pill ${selectedPlayerId === id ? "active" : ""}" aria-pressed="${selectedPlayerId === id}">${esc(playerName(id, i))}</button>`)
+    .join("");
+  const portrait = h.image ? `<img src="${esc(h.image)}" alt="${esc(h.name || c.hero)}">` : `<span>${c.image}</span>`;
+  const portraitControls = editable
+    ? `<label class="portrait-button">${c.chooseImage}<input id="character-image" type="file" accept="image/png,image/jpeg,image/webp"></label>${h.image ? `<button type="button" id="remove-image" class="portrait-remove">${c.removeImage}</button>` : ""}`
+    : "";
+  const movingLabel = editable && movingTrait ? hero.traits.find((trait) => trait.id === movingTrait)?.label : undefined;
+  const instruction = !editable
+    ? c.shared
+    : movingLabel !== undefined
+      ? `${esc(fill(m().moveHint, { label: movingLabel }))} <button type="button" id="cancel-move" class="link-button">${m().moveCancel}</button>`
+      : c.drag;
+  const misfortunes = h.misfortunes
+    .map((x, i) => `<textarea data-misfortune="${i}" maxlength="${LIMITS.misfortune}" placeholder="${c.misfortunes}" ${disabled}>${esc(x.label)}</textarea>`)
+    .join("");
+  const growthComposer = editable
+    ? `<div data-draft-scope="growth"><input id="growth-trait" maxlength="${LIMITS.growthTrait}" placeholder="${L("Trait changed", "Tratto evoluto")}"><textarea id="growth-moment" maxlength="${LIMITS.growthMoment}" placeholder="${L("Significant moment", "Momento significativo")}"></textarea><button type="button" id="add-growth" class="btn primary full">${L("Record growth", "Registra crescita")}</button></div>`
+    : "";
+  return `<section class="card sheet-card">
+<div class="sheet-switch"><label>${c.sheets}</label><div class="player-pills">${pills}</div></div>
+<div class="character-sheet ${editable ? "editable" : "readonly"}">
+<aside class="sheet-left"><div class="portrait-panel"><div class="portrait-frame">${portrait}</div>${portraitControls}</div>
+<input class="sheet-name" id="name" maxlength="${LIMITS.heroName}" value="${esc(h.name)}" placeholder="${c.name}" ${disabled}>
+<textarea class="sheet-risk" id="risk" maxlength="${LIMITS.risk}" placeholder="${c.risk}" ${disabled}>${esc(h.risk)}</textarea>
+<textarea class="sheet-notes large" id="notes1" maxlength="${LIMITS.notes}" placeholder="${c.notes}" ${disabled}>${esc(h.notes1)}</textarea>
+<textarea class="sheet-notes" id="notes2" maxlength="${LIMITS.notes}" placeholder="${c.notes}" ${disabled}>${esc(h.notes2)}</textarea>
+${editable ? heroBackupControls() : ""}</aside>
+<section class="sheet-centre"><div class="hive-board">${hive(h, editable)}</div><p class="hive-instruction">${instruction}</p>${editable && invalidCharacterOptions(h) ? `<p class="creation-warning" role="status">${campaignCopy().legacyOptions}</p>` : ""}${editable ? traitAdder() : ""}<div class="sheet-token-key"><span class="token negative"><i></i></span><span class="token positive"><i></i></span></div></section>
+<aside class="sheet-right"><h3>${c.misfortunes}</h3><div class="misfortune-stack">${misfortunes}</div>
+<h3>${c.states}</h3><label class="state-card"><input type="checkbox" id="adrenaline" ${h.adrenaline ? "checked" : ""} ${disabled}><strong>${c.adrenaline}</strong></label><label class="state-card"><input type="checkbox" id="confusion" ${h.confusion ? "checked" : ""} ${disabled}><strong>${c.confusion}</strong></label>
+<section class="growth-journal"><h3>${c.growth}</h3>${growthComposer}<div class="growth-list">${growth}</div></section></aside></div></section>`;
+}
+
+// ---- Tests, history, timeline -------------------------------------------------
+
+function token(kind: Token): string {
+  return `<span class="token ${kind}"><i></i></span>`;
+}
+
+function testView(): string {
+  const c = t();
+  const a = room.active;
+  const mayShare = canShareTest(a, self.id, canNarrate());
+  const mayClear = canClearTest(a, self.id, canNarrate());
+  const mayDraw = canDraw(a, self.id, canNarrate());
+  const own = !!a && a.playerId === self.id && !a.revealed;
+  const blocked = !mayShare && a ? (a.locked && a.playerId === self.id ? m().testLocked : fill(m().testBusy, { name: a.playerName || c.hero })) : "";
+  const formDisabled = mayShare ? "" : "disabled";
+  const form = `<section class="card test-form" data-draft-scope="test"><h2>${c.start}</h2>${blocked ? `<p class="notice">${esc(blocked)}</p>` : ""}
+<div class="field"><label for="action">${c.attempt}</label><textarea id="action" maxlength="${LIMITS.action}" ${formDisabled}>${esc(own ? a!.action : "")}</textarea></div>
+<div class="test-grid"><div class="field"><label for="positive">${c.positive}</label><input id="positive" type="number" inputmode="numeric" step="1" min="0" max="18" value="${own ? a!.positive : 3}" ${formDisabled}></div>
+<div class="field"><label for="negative">${c.negative}</label><input id="negative" type="number" inputmode="numeric" step="1" min="0" max="8" value="${own ? a!.negative : 1}" ${formDisabled}></div>
+<div class="field"><label for="draw-count">${c.drawCount}</label><input id="draw-count" type="number" inputmode="numeric" step="1" min="1" max="4" value="${own ? a!.drawCount : 1}" ${formDisabled}></div></div>
+<div class="row"><button type="button" id="publish" class="btn" ${formDisabled}>${own ? c.update : c.share}</button><button type="button" id="clear" class="btn danger" ${mayClear ? "" : "disabled"}>${c.clear}</button></div></section>`;
+  if (!a) return `${form}<div class="empty">${c.begin}</div>`;
+  const badges = [
+    `<span>${m().danger}: ${a.danger}</span>`,
+    `<span>${m().difficulty}: ${a.difficulty}</span>`,
+    a.crucial ? `<span class="badge-strong">${m().crucial}</span>` : "",
+    a.locked ? `<span>${m().locked}</span>` : "",
+    a.revealed ? `<span>${m().revealed}</span>` : "",
+  ].join("");
+  const mine = privateDraw && privateDraw.testId === a.testId ? privateDraw : null;
+  let drawArea: string;
+  if (mine) {
+    drawArea = `<div class="notice">${c.private}</div><div class="drawn-row">${mine.tokens.map(token).join("")}</div><button type="button" id="reveal" class="btn primary full">${c.reveal}</button>`;
+  } else if (mayDraw) {
+    drawArea = `<button type="button" id="draw" class="btn primary full">${c.draw}</button>`;
+  } else if (a.revealed) {
+    drawArea = `<p class="muted centered">${m().alreadyDrawn}</p>`;
+  } else {
+    drawArea = `<p class="muted centered">${esc(fill(m().drawOwnerOnly, { name: a.playerName || c.hero }))}</p>`;
+  }
+  const bag = `${Array.from({ length: a.positive }, () => token("positive")).join("")}${Array.from({ length: a.negative }, () => token("negative")).join("")}`;
+  return `${form}<section class="card"><h2>${c.sharedTest}</h2><p><strong>${esc(a.playerName)}</strong>: ${esc(a.action)}</p><div class="test-badges">${badges}</div><div class="bag-layout"><div class="bag">${bag}</div></div><p class="muted centered">${c.bag}: P ${a.positive} / N ${a.negative} · ${L("Draw", "Estrai")} ${a.drawCount}</p>${drawArea}</section>`;
+}
+
+function historyView(): string {
+  const c = t();
+  const entries = room.history
+    .slice()
+    .reverse()
+    .map((d) => `<article class="entry"><strong>${esc(d.playerName)}</strong> ${c.drew}<div class="drawn-row compact">${d.tokens.map(token).join("")}</div><span class="muted">${esc(d.action)} · ${formatDate(d.revealedAt, { dateStyle: "short", timeStyle: "short" })}</span></article>`)
+    .join("");
+  return `<section class="card"><h2>${c.results}</h2>${entries || `<div class="empty">${c.none}</div>`}</section>`;
+}
+
+function timelineView(): string {
+  const isGM = narratorView();
+  const visible = room.timeline.filter((x) => x.shared || isGM).slice().reverse();
+  const filterLabels: Record<string, string> = {
+    all: m().filterAll,
+    test: m().filterTest,
+    draw: m().filterDraw,
+    complication: m().filterComplication,
+    scene: m().filterScene,
+    note: m().filterNote,
+  };
+  const filters = ["all", ...TIMELINE_TYPES]
+    .map((f) => `<button type="button" data-timeline-filter="${f}" class="${timelineFilter === f ? "active" : ""}" aria-pressed="${timelineFilter === f}">${filterLabels[f]}</button>`)
+    .join("");
+  const composer = isGM
+    ? `<div class="timeline-compose" data-draft-scope="timeline"><input id="timeline-title" maxlength="${LIMITS.timelineTitle}" placeholder="${L("Event title", "Titolo evento")}"><textarea id="timeline-detail" maxlength="${LIMITS.timelineDetail}" placeholder="${L("Note details", "Dettagli della nota")}"></textarea><label><input id="timeline-shared" type="checkbox" checked> ${L("Visible to players", "Visibile ai giocatori")}</label><button type="button" id="add-timeline-note" class="btn primary">${L("Add note", "Aggiungi nota")}</button></div>`
+    : "";
+  const events = visible
+    .map((x) => {
+      const hidden = timelineFilter !== "all" && x.type !== timelineFilter ? " hidden" : "";
+      return `<article class="timeline-event type-${x.type}" data-event-type="${x.type}"${hidden}><div class="timeline-dot"></div><div class="timeline-content"><div class="timeline-meta"><span>${esc(x.actor)}</span><time>${formatDate(x.createdAt, { hour: "2-digit", minute: "2-digit" })}</time>${!x.shared ? `<b>${L("Hidden", "Nascosto")}</b>` : ""}</div><h3>${esc(x.title)}</h3>${x.detail ? `<p>${esc(x.detail)}</p>` : ""}${isGM ? `<button type="button" data-delete-event="${x.id}" class="timeline-delete" aria-label="${m().delete}: ${esc(x.title)}">×</button>` : ""}</div></article>`;
+    })
+    .join("");
+  return `<section class="card timeline-card"><div class="timeline-heading"><h2>${L("Session timeline", "Cronologia sessione")}</h2>${isGM ? `<button type="button" id="clear-timeline" class="btn danger">${L("Clear", "Svuota")}</button>` : ""}</div>${composer}<div class="timeline-filters" role="group" aria-label="${L("Filter events", "Filtra eventi")}">${filters}</div><div class="timeline-list">${events || `<div class="empty">${L("No events recorded", "Nessun evento registrato")}</div>`}</div></section>`;
+}
+
+// ---- Codex, NPCs, fate threads, relationships, recaps --------------------------
+
+function codexLabels() {
+  return language === "it"
+    ? { character: "Personaggi", location: "Luoghi", faction: "Fazioni", item: "Oggetti importanti", note: "Note di sessione", all: "Tutti", private: "Nascosto ai giocatori" }
+    : { character: "Characters", location: "Locations", faction: "Factions", item: "Important items", note: "Session notes", all: "All", private: "Hidden from players" };
+}
+
+function codexView(): string {
+  const isGM = narratorView();
+  const labels = codexLabels();
+  const visible = room.codex.filter((x) => isGM || !x.gmOnly).slice().reverse();
+  const categoryOptions = CODEX_CATEGORIES.map((v) => `<option value="${v}">${labels[v]}</option>`).join("");
+  const composer = isGM
+    ? `<div class="codex-compose" data-draft-scope="codex"><input id="codex-title" maxlength="${LIMITS.codexTitle}" placeholder="${L("Title", "Titolo")}"><select id="codex-category" aria-label="${m().codexCategory}">${categoryOptions}</select><textarea id="codex-detail" maxlength="${LIMITS.codexDetail}" placeholder="${L("Details", "Dettagli")}"></textarea><label><input id="codex-gm-only" type="checkbox"> ${labels.private}</label><button type="button" id="add-codex-entry" class="btn primary">${L("Add entry", "Aggiungi voce")}</button></div>`
+    : "";
+  const entries = visible
+    .map(
+      (x) =>
+        `<article class="codex-entry" data-codex-category="${x.category}" data-codex-text="${esc(`${x.title} ${x.detail}`.toLowerCase())}"><div class="codex-entry-head"><span class="codex-category">${labels[x.category]}</span>${x.gmOnly ? `<b class="codex-private">${labels.private}</b>` : ""}${isGM ? `<button type="button" class="codex-delete" data-delete-codex="${x.id}" title="${m().delete}" aria-label="${m().delete}: ${esc(x.title)}">×</button>` : ""}</div><h3>${esc(x.title)}</h3>${x.detail ? `<p>${esc(x.detail)}</p>` : ""}</article>`,
+    )
+    .join("");
+  return `<section class="card codex-card"><div class="codex-heading"><h2>${L("Campaign Codex", "Codex della campagna")}</h2></div><div class="codex-toolbar" data-draft-scope="codex-filter"><input id="codex-search" type="search" maxlength="${LIMITS.search}" placeholder="${L("Search the codex", "Cerca nel codex")}"><select id="codex-filter" aria-label="${m().codexCategory}"><option value="all">${labels.all}</option>${categoryOptions}</select></div>${composer}<div id="codex-results" class="codex-results">${entries || `<div class="empty">${L("No codex entries", "Nessuna voce nel codex")}</div>`}</div></section>`;
+}
+
+function applyCodexFilter(): void {
+  const query = value("#codex-search").trim().toLowerCase();
+  const category = value("#codex-filter") || "all";
+  document.querySelectorAll<HTMLElement>("[data-codex-text]").forEach((entry) => {
+    const categoryMatches = category === "all" || entry.dataset.codexCategory === category;
+    const queryMatches = !query || entry.dataset.codexText?.includes(query);
+    entry.hidden = !categoryMatches || !queryMatches;
+  });
+}
+
+const narratorOnly = () => `<div class="empty">${L("Narrator only", "Solo per il narratore")}</div>`;
+
+function npcView(): string {
+  if (!narratorView()) return narratorOnly();
+  const entries = room.npcs
+    .slice()
+    .reverse()
+    .map(
+      (x) =>
+        `<article class="npc-card-entry"><div class="npc-head"><strong>${esc(x.name)}</strong><b>${esc(x.status || "—")}</b></div><p><b>${L("Traits", "Tratti")}:</b> ${esc(x.traits || "—")}</p><p><b>${L("Motivation", "Motivazione")}:</b> ${esc(x.motivation || "—")}</p><p><b>${L("Secrets", "Segreti")}:</b> ${esc(x.secrets || "—")}</p><button type="button" class="codex-delete" data-delete-npc="${x.id}" title="${m().delete}" aria-label="${m().delete}: ${esc(x.name)}">×</button></article>`,
+    )
+    .join("");
+  return `<section class="card npc-card"><div class="roadmap-heading"><h2>${L("NPC Manager", "Gestione PNG")}</h2></div><p class="notice privacy-notice">${t().hiddenNotice}</p>
+<div class="npc-compose" data-draft-scope="npc"><input id="npc-name" maxlength="${LIMITS.npcName}" placeholder="${L("Name", "Nome")}"><input id="npc-traits" maxlength="${LIMITS.npcField}" placeholder="${L("Traits", "Tratti")}"><input id="npc-motivation" maxlength="${LIMITS.npcField}" placeholder="${L("Motivation", "Motivazione")}"><textarea id="npc-secrets" maxlength="${LIMITS.npcSecrets}" placeholder="${L("Secrets (Narrator)", "Segreti (GM)")}"></textarea><input id="npc-status" maxlength="${LIMITS.npcField}" placeholder="${L("Status", "Stato")}"><button type="button" id="add-npc" class="btn primary">${L("Add NPC", "Aggiungi PNG")}</button></div>
+<div class="npc-grid">${entries || `<div class="empty">${L("No NPCs recorded", "Nessun PNG registrato")}</div>`}</div></section>`;
+}
+
+function fateStatusOptions(selected: FateThread["status"]): string {
+  const labels = { open: L("Open", "Aperto"), progress: L("In progress", "In corso"), resolved: L("Resolved", "Risolto") };
+  return FATE_STATUSES.map((status) => `<option value="${status}" ${status === selected ? "selected" : ""}>${labels[status]}</option>`).join("");
+}
+
+function fateView(): string {
+  if (!narratorView()) return narratorOnly();
+  const entries = room.fateThreads
+    .slice()
+    .reverse()
+    .map(
+      (x) =>
+        `<article class="fate-entry status-${x.status}"><div class="fate-head"><strong>${esc(x.title)}</strong><select data-fate-status="${x.id}" aria-label="${m().fateStatus}: ${esc(x.title)}">${fateStatusOptions(x.status)}</select></div><p>${esc(x.detail)}</p><small>${esc(x.characters.join(", ")) || "—"} · ${esc(x.scene || "—")}</small><button type="button" class="codex-delete" data-delete-fate="${x.id}" title="${m().delete}" aria-label="${m().delete}: ${esc(x.title)}">×</button></article>`,
+    )
+    .join("");
+  return `<section class="card fate-card"><div class="roadmap-heading"><h2>${L("Fate Thread Tracker", "Fili del destino")}</h2></div>
+<div class="fate-compose" data-draft-scope="fate"><input id="fate-title" maxlength="${LIMITS.fateTitle}" placeholder="${L("Thread title", "Titolo")}"><textarea id="fate-detail" maxlength="${LIMITS.fateDetail}" placeholder="${L("Details", "Dettagli")}"></textarea><select id="fate-status" aria-label="${m().fateStatus}">${fateStatusOptions("open")}</select><input id="fate-characters" maxlength="${LIMITS.fateCharacters}" placeholder="${L("Linked characters", "Personaggi collegati")}"><input id="fate-scene" maxlength="${LIMITS.fateScene}" placeholder="${L("Linked scene", "Scena collegata")}"><button type="button" id="add-fate" class="btn primary">${L("Add thread", "Aggiungi filo")}</button></div>
+<div class="fate-list">${entries || `<div class="empty">${L("No fate threads", "Nessun filo del destino")}</div>`}</div></section>`;
+}
+
+function relationsView(): string {
+  const isGM = narratorView();
+  const visible = room.relationships.filter((x) => isGM || !x.gmOnly).slice().reverse();
+  const composer = isGM
+    ? `<div class="relation-compose" data-draft-scope="relation"><input id="relation-from" maxlength="${LIMITS.relationName}" placeholder="${L("Character or NPC", "Personaggio o PNG")}"><input id="relation-to" maxlength="${LIMITS.relationName}" placeholder="${L("Related to", "Destinatario")}"><input id="relation-kind" maxlength="${LIMITS.relationKind}" placeholder="${L("Trust, rivalry, duty...", "Legame (fiducia, rivalità, debito...)")}"><input id="relation-strength" type="range" min="-3" max="3" value="0" aria-label="${m().relationStrength}"><label><input id="relation-gm-only" type="checkbox"> ${L("Hidden from players", "Nascosto ai giocatori")}</label><button type="button" id="add-relation" class="btn primary">${L("Add relation", "Aggiungi relazione")}</button></div>`
+    : "";
+  const entries = visible
+    .map(
+      (x) =>
+        `<article class="relationship-node"><div><strong>${esc(x.from)}</strong><span>${esc(x.kind || "—")}</span><strong>${esc(x.to)}</strong></div><b>${x.strength > 0 ? "+" : ""}${x.strength}</b>${x.gmOnly ? `<b class="codex-private">${L("Hidden", "Nascosto")}</b>` : ""}${isGM ? `<button type="button" class="codex-delete" data-delete-relation="${x.id}" title="${m().delete}" aria-label="${m().delete}: ${esc(x.from)} – ${esc(x.to)}">×</button>` : ""}</article>`,
+    )
+    .join("");
+  return `<section class="card relations-card"><div class="roadmap-heading"><h2>${L("Relationship Web", "Rete delle relazioni")}</h2></div>${composer}<div class="relationship-web">${entries || `<div class="empty">${L("No relationships recorded", "Nessuna relazione registrata")}</div>`}</div></section>`;
+}
+
+function recapView(): string {
+  const entries = room.recaps
+    .slice()
+    .reverse()
+    .map(
+      (x) =>
+        `<article class="recap-entry"><time>${formatDate(x.createdAt, { dateStyle: "medium", timeStyle: "short" })}</time><p>${esc(x.summary)}</p><h3>${L("Key events", "Eventi chiave")}</h3><ul>${x.keyEvents.map((v) => `<li>${esc(v)}</li>`).join("")}</ul><h3>${L("Outstanding questions", "Domande aperte")}</h3><ul>${x.questions.map((v) => `<li>${esc(v)}</li>`).join("")}</ul></article>`,
+    )
+    .join("");
+  return `<section class="card recap-card"><div class="roadmap-heading"><h2>${L("Session Recaps", "Riassunti sessione")}</h2>${narratorView() ? `<button type="button" id="generate-recap" class="btn primary">${L("Generate recap", "Genera riassunto")}</button>` : ""}</div><div class="recap-list">${entries || `<div class="empty">${L("No recaps generated", "Nessun riassunto generato")}</div>`}</div></section>`;
+}
+
+// ---- Narrator console ---------------------------------------------------------
+
+function creationRulesEditor(): string {
+  const c = campaignCopy();
+  const sections = CHARACTER_CATEGORIES.map((category) => {
+    const rule = campaign.creationRules[category];
+    const mode = (v: CharacterRule["mode"], label: string) => `<option value="${v}" ${rule.mode === v ? "selected" : ""}>${label}</option>`;
+    return `<section class="creation-rule"><label for="rule-mode-${category}">${categoryLabel(category)}</label><select id="rule-mode-${category}" data-rule-mode="${category}" aria-label="${c.ruleMode}: ${categoryLabel(category)}">${mode("open", c.open)}${mode("suggestions", c.suggestions)}${mode("restricted", c.restricted)}</select><label for="rule-options-${category}">${c.optionsLabel}</label><textarea id="rule-options-${category}" data-rule-options="${category}" rows="3" maxlength="1620" placeholder="${c.optionsPlaceholder}">${esc(rule.options.join("\n"))}</textarea><details class="option-import" data-key="import-${category}"><summary>${c.importOptions}</summary><p>${c.importHelp}</p><textarea data-import-text="${category}" rows="3" maxlength="100000" aria-label="${c.importOptions}: ${categoryLabel(category)}" placeholder="${c.importPlaceholder}"></textarea><button type="button" class="btn" data-import-paste="${category}">${c.importPasted}</button><label for="rule-import-file-${category}">${c.importFile}</label><input id="rule-import-file-${category}" data-import-file="${category}" type="file" accept=".txt,.csv,text/plain,text/csv"><small data-import-status="${category}" role="status" aria-live="polite"></small></details></section>`;
+  }).join("");
+  return `<details class="creation-rules" data-key="creation-rules" data-draft-scope="creation-rules"><summary>${c.creation}</summary><p class="creation-rules-note">${c.creationHelp}</p><div class="creation-rule-grid">${sections}</div><button type="button" id="save-creation-rules" class="btn primary">${c.saveRules}</button></details>`;
+}
+
+function storageMeter(): string {
+  const used = currentRoomBytes();
+  const label = fill(m().storageOf, { used: (used / 1024).toFixed(1), total: ROOM_METADATA_LIMIT / 1024 });
+  return `<div class="storage-meter"><b id="storage-label">${m().storageUsage}</b><meter min="0" max="${ROOM_METADATA_LIMIT}" low="${ROOM_METADATA_LIMIT * 0.7}" high="${ROOM_METADATA_LIMIT * 0.9}" optimum="0" value="${Math.min(used, ROOM_METADATA_LIMIT)}" aria-labelledby="storage-label"></meter><span>${label}</span></div>`;
+}
+
+function gmView(): string {
+  if (!narratorView()) return narratorOnly();
+  const c = t();
+  const a = room.active;
+  const players = [{ id: self.id, name: self.name }, ...party.filter((p) => p.id !== self.id).map((p) => ({ id: p.id, name: p.name }))];
+  const cards = players
+    .map((p) => {
+      const h = heroOf(p.id);
+      const st = room.heroStatuses[p.id] ?? { outOfScene: false, gmNote: "" };
+      const counts = room.misfortuneTokens[p.id] ?? [0, 0, 0, 0];
+      const isSelf = p.id === self.id;
+      const pid = esc(p.id);
+      const mis = h.misfortunes
+        .map(
+          (x, i) =>
+            `<div class="gm-misfortune"><input data-misfortune-text="${pid}:${i}" maxlength="${LIMITS.misfortune}" value="${esc(x.label)}" placeholder="${L("Misfortune", "Sventura")}" ${isSelf ? "" : `readonly title="${esc(m().misfortuneReadonly)}"`}><div class="misfortune-counter"><button type="button" data-misfortune-delta="${pid}:${i}:-1" aria-label="${m().removeToken}">−</button><b>${counts[i] || 0} N</b><button type="button" data-misfortune-delta="${pid}:${i}:1" aria-label="${m().addToken}">+</button><button type="button" data-trigger-misfortune="${pid}:${i}" ${!x.label ? "disabled" : ""}>${L("Inflict", "Infliggi")}</button></div></div>`,
+        )
+        .join("");
+      const avatar = h.image ? `<img src="${esc(h.image)}" alt="">` : `<div class="gm-avatar">${esc((h.name || p.name || "?").slice(0, 1))}</div>`;
+      return `<article class="gm-hero-card ${st.outOfScene ? "out" : ""}">${avatar}<div><strong>${esc(h.name || p.name || c.hero)}</strong><small>${esc(h.archetype || "—")}</small><small>${h.misfortunes.filter((x) => x.label).length} ${L("misfortunes", "sventure")}</small></div><label><input type="checkbox" data-scene-status="${pid}" ${st.outOfScene ? "checked" : ""}> ${L("Out of scene", "Fuori scena")}</label><details class="gm-misfortune-panel" data-key="misfortunes-${pid}"><summary>${L("Misfortune controls", "Controlli sventure")}</summary>${mis}</details><textarea data-gm-note="${pid}" maxlength="${LIMITS.gmNote}" placeholder="${L("Narrator note", "Nota del narratore")}">${esc(st.gmNote)}</textarea></article>`;
+    })
+    .join("");
+  const complications = room.complications
+    .map(
+      (x) =>
+        `<div class="complication ${x.spent ? "spent" : ""}"><label><input type="checkbox" data-spend-complication="${x.id}" ${x.spent ? "checked" : ""}> ${esc(x.text)}</label><button type="button" data-delete-complication="${x.id}" aria-label="${m().delete}: ${esc(x.text)}">×</button></div>`,
+    )
+    .join("");
+  const composer = a
+    ? `<p><strong>${esc(a.playerName)}</strong>: ${esc(a.action)}</p><div class="gm-numbers"><label>${m().difficulty}<input id="gm-difficulty" type="number" inputmode="numeric" step="1" min="0" max="8" value="${a.difficulty}"></label><label>${m().danger}<input id="gm-danger" type="number" inputmode="numeric" step="1" min="1" max="4" value="${a.danger}"></label></div><label class="gm-check"><input id="gm-crucial" type="checkbox" ${a.crucial ? "checked" : ""}> ${m().crucial}</label><label class="gm-check"><input id="gm-locked" type="checkbox" ${a.locked ? "checked" : ""}> ${L("Test locked", "Prova bloccata")}</label><button type="button" id="gm-save-test" class="btn primary full">${L("Update test", "Aggiorna prova")}</button>`
+    : `<div class="empty">${L("No active test", "Nessuna prova attiva")}</div>`;
+  return `<section class="card gm-console"><h2>${L("Narrator console", "Console narratore")}</h2><p class="notice privacy-notice">${c.hiddenNotice}</p>${storageMeter()}
+<div class="campaign-dashboard"><div><b>${L("Session", "Sessione")}</b><input id="session-number" type="number" inputmode="numeric" step="1" min="1" max="9999" value="${room.sessionNumber}" aria-label="${L("Session", "Sessione")}"></div><div><b>${L("Active scene", "Scena attiva")}</b><input id="active-scene" maxlength="${LIMITS.activeScene}" value="${esc(room.activeScene)}" placeholder="${L("Scene title", "Titolo della scena")}"></div><div><b>${L("Active threads", "Fili attivi")}</b><span>${room.fateThreads.filter((x) => x.status !== "resolved").length}</span></div><div><b>${L("NPCs", "PNG in gioco")}</b><span>${room.npcs.length}</span></div><div><b>${L("Recent events", "Eventi recenti")}</b><span>${room.timeline.filter((x) => x.shared).length}</span></div></div>
+<div class="gm-grid"><section><h3>${L("Test composer", "Compositore della prova")}</h3>${composer}</section>
+<section><h3>${L("Complications", "Complicazioni")} <span class="pool-badge">${room.complicationPool}</span></h3><div class="complication-entry" data-draft-scope="complication"><input id="new-complication" maxlength="${LIMITS.complication}" placeholder="${L("Describe a complication", "Descrivi una complicazione")}"><button type="button" id="add-complication" class="btn" aria-label="${m().addComplication}">+</button></div><div class="complication-list">${complications || `<div class="empty">${L("No complications", "Nessuna complicazione")}</div>`}</div><div class="pool-controls"><button type="button" data-pool="-1" class="btn" aria-label="${m().poolDecrease}">− N</button><button type="button" data-pool="1" class="btn" aria-label="${m().poolIncrease}">+ N</button></div></section></div>
+<section><h3>${L("Party dashboard", "Panoramica eroi")}</h3><div class="gm-party">${cards}</div></section>${creationRulesEditor()}</section>`;
+}
+
+// ---- Character option import (narrator) ----------------------------------------
+
+function isCharacterCategory(v: string | undefined): v is CharacterCategory {
+  return CHARACTER_CATEGORIES.some((category) => category === v);
+}
+
+function setCharacterImportStatus(category: CharacterCategory, message: string): void {
+  const status = document.querySelector<HTMLElement>(`[data-import-status="${category}"]`);
+  if (status) status.textContent = message;
+}
+
+function importCharacterOptions(category: CharacterCategory, source: string): boolean {
+  const c = campaignCopy();
+  const target = document.querySelector<HTMLTextAreaElement>(`[data-rule-options="${category}"]`);
+  if (!target) return false;
+  if (source.length > 100000) {
+    setCharacterImportStatus(category, c.importTooLarge);
+    return false;
+  }
+  const result = mergeCharacterOptions(target.value, source);
+  if (!result.ok) {
+    setCharacterImportStatus(category, result.reason === "empty" ? c.importEmpty : c.importInvalid);
+    return false;
+  }
+  target.value = result.options.join("\n");
+  target.dispatchEvent(new Event("input", { bubbles: true })); // keep the draft in sync
+  setCharacterImportStatus(category, result.added ? c.importAdded.replace("{count}", String(result.added)) : c.importDuplicates);
+  return true;
+}
+
+// ---- Images and hero files ----------------------------------------------------
+
+function loadImage(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("Invalid image"));
+    img.src = url;
+  });
+}
+
+/** Resizes and re-encodes a portrait until it is small enough to share. */
+async function imageData(file: File): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await loadImage(url);
+    for (const [max, quality] of [
+      [320, 0.72],
+      [320, 0.6],
+      [256, 0.6],
+      [200, 0.5],
+    ] as const) {
+      const scale = Math.min(1, max / Math.max(img.width, img.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Canvas unavailable");
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const data = canvas.toDataURL("image/jpeg", quality);
+      if (data.length <= IMAGE_TARGET_CHARS) return data;
+    }
+    throw new Error("too-large");
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function exportHero(): void {
+  const payload = JSON.stringify({ format: HERO_FILE_FORMAT, version: 1, hero }, null, 2);
+  const url = URL.createObjectURL(new Blob([payload], { type: "application/json" }));
+  const link = document.createElement("a");
+  const slug = hero.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  link.href = url;
+  link.download = `${slug || "hero"}.json`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function readHeroFile(file: File): Promise<Hero | null> {
+  if (file.size > 500_000) return null;
+  try {
+    const parsed: unknown = JSON.parse(await file.text());
+    const record = parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : null;
+    if (!record || record.format !== HERO_FILE_FORMAT || !record.hero) return null;
+    return normaliseHero(record.hero);
+  } catch {
+    return null;
+  }
+}
+
+// ---- Event binding ------------------------------------------------------------
+
+function on<E extends Element>(selector: string, type: string, handler: (el: E, event: Event) => void): void {
+  document.querySelectorAll<E>(selector).forEach((el) => el.addEventListener(type, (event) => handler(el, event)));
+}
+
+async function performMove(traitId: string, slot: number): Promise<void> {
+  movingTrait = null;
+  dragged = null;
+  const result = moveTrait(hero.traits, traitId, slot, campaign.creationRules);
+  if (!result.ok) {
+    if (result.reason === "not-allowed") toastError(campaignCopy().invalidChoice);
+    render();
+    return;
+  }
+  hero.traits = result.traits;
+  await saveHero();
+}
+
+async function commitTraitEdit(traitId: string, raw: string): Promise<void> {
+  if (editingTrait !== traitId) return;
+  editingTrait = null;
+  const trait = hero.traits.find((z) => z.id === traitId);
+  if (!trait) return render();
+  const rule = campaign.creationRules[SLOTS[trait.slot].kind];
+  const text = clip(raw, LIMITS.trait);
+  if (!text) {
+    hero.traits = hero.traits.filter((z) => z.id !== traitId);
+    await saveHero();
+    return;
+  }
+  if (text === trait.label) return render();
+  if (!isAllowedOption(rule, text)) {
+    toastError(campaignCopy().invalidChoice);
+    return render();
+  }
+  trait.label = canonicalOption(rule, text);
+  await saveHero();
+}
+
+function bindHeroSheet(): void {
+  const heroFields: Array<[string, "name" | "risk" | "notes1" | "notes2" | "archetype", number]> = [
+    ["#name", "name", LIMITS.heroName],
+    ["#risk", "risk", LIMITS.risk],
+    ["#notes1", "notes1", LIMITS.notes],
+    ["#notes2", "notes2", LIMITS.notes],
+    ["#archetype", "archetype", LIMITS.archetype],
+  ];
+  for (const [selector, key, max] of heroFields) {
+    on<HTMLInputElement>(selector, "change", async (el) => {
+      if (el.disabled) return;
+      const text = el.value.slice(0, max);
+      if (key === "archetype" && text && !isAllowedOption(campaign.creationRules.archetype, text)) return toastError(campaignCopy().invalidChoice);
+      hero[key] = key === "archetype" ? canonicalOption(campaign.creationRules.archetype, text.trim()) : text;
+      await saveHero();
+    });
+  }
+  on<HTMLTextAreaElement>("[data-misfortune]", "change", async (el) => {
+    const index = Number(el.dataset.misfortune);
+    if (!hero.misfortunes[index] || el.disabled) return;
+    hero.misfortunes[index].label = el.value.slice(0, LIMITS.misfortune);
+    await saveHero();
+  });
+  on<HTMLInputElement>("#adrenaline", "change", async (el) => {
+    hero.adrenaline = el.checked;
+    await saveHero();
+  });
+  on<HTMLInputElement>("#confusion", "change", async (el) => {
+    hero.confusion = el.checked;
+    await saveHero();
+  });
+  on<HTMLButtonElement>("[data-player]", "click", (el) => {
+    selectedPlayerId = el.dataset.player!;
+    movingTrait = null;
+    editingTrait = null;
+    render();
+  });
+  on<HTMLInputElement>("#character-image", "change", async (el) => {
+    const file = el.files?.[0];
+    if (!file) return;
+    try {
+      hero.image = await imageData(file);
+      await saveHero();
+    } catch (error) {
+      toastError(error instanceof Error && error.message === "too-large" ? m().imageTooLarge : m().imageError);
+    }
+  });
+  on("#remove-image", "click", async () => {
+    hero.image = "";
+    await saveHero();
+  });
+  on("#add-growth", "click", async (el) => {
+    const trait = clip(value("#growth-trait"), LIMITS.growthTrait);
+    const moment = clip(value("#growth-moment"), LIMITS.growthMoment);
+    if (!trait && !moment) return;
+    hero.growth = [...hero.growth, { id: uid(), moment: moment || trait, trait, session: `${L("Session", "Sessione")} ${room.sessionNumber}`, createdAt: now() }].slice(-50);
+    clearDrafts(el.closest("[data-draft-scope]"));
+    await saveHero();
+  });
+  on("#export-hero", "click", () => exportHero());
+  on<HTMLInputElement>("#import-hero", "change", async (el) => {
+    const file = el.files?.[0];
+    el.value = "";
+    if (!file) return;
+    const imported = await readHeroFile(file);
+    if (!imported) return toastError(m().importHeroError);
+    pendingHeroImport = imported;
+    render();
+  });
+  on("#cancel-hero-import", "click", () => {
+    pendingHeroImport = null;
+    render();
+  });
+  const confirmImport = document.querySelector<HTMLButtonElement>("#confirm-hero-import");
+  if (confirmImport) {
+    confirmByRepeat(confirmImport, m().confirmImport, async () => {
+      if (!pendingHeroImport) return;
+      hero = { ...pendingHeroImport };
+      pendingHeroImport = null;
+      notify(m().importHeroDone, "info", closeLabel());
+      await saveHero();
+    });
+  }
+
+  // Traits: add, edit in place, drag-and-drop and tap-to-move.
+  on<HTMLSelectElement>("#trait-kind", "change", (el) => {
+    if (el.value === "ability" || el.value === "quality" || el.value === "trait") {
+      traitCategory = el.value;
+      render();
+    }
+  });
+  on("#add-trait", "click", async (el) => {
+    const label = clip(value("#new-trait"), LIMITS.trait);
+    const slot = firstFreeSlot(hero.traits, traitCategory);
+    const rule = campaign.creationRules[traitCategory];
+    if (!label || slot < 0) return;
+    if (!isAllowedOption(rule, label)) return toastError(campaignCopy().invalidChoice);
+    hero.traits.push({ id: uid(), label: canonicalOption(rule, label), slot });
+    clearDrafts(el.closest("[data-draft-scope]"));
+    await saveHero();
+  });
+  on<HTMLButtonElement>("[data-edit]", "click", (el, e) => {
+    e.stopPropagation();
+    editingTrait = el.dataset.edit!;
+    movingTrait = null;
+    render();
+    document.querySelector<HTMLElement>(`[data-trait-edit="${editingTrait}"]`)?.focus();
+  });
+  on<HTMLInputElement | HTMLSelectElement>("[data-trait-edit]", "keydown", (el, e) => {
+    const key = (e as KeyboardEvent).key;
+    if (key === "Enter") {
+      e.preventDefault();
+      void commitTraitEdit(el.dataset.traitEdit!, el.value);
+    } else if (key === "Escape") {
+      e.preventDefault();
+      editingTrait = null;
+      forgetDraft(el);
+      render();
+    }
+  });
+  on<HTMLInputElement | HTMLSelectElement>("[data-trait-edit]", "change", (el) => void commitTraitEdit(el.dataset.traitEdit!, el.value));
+  on<HTMLInputElement | HTMLSelectElement>("[data-trait-edit]", "blur", (el) => void commitTraitEdit(el.dataset.traitEdit!, el.value));
+  on("#cancel-move", "click", () => {
+    movingTrait = null;
+    render();
+  });
+  on<HTMLElement>("[data-trait]", "dragstart", (el, e) => {
+    dragged = el.dataset.trait!;
+    (e as DragEvent).dataTransfer!.effectAllowed = "move";
+  });
+  on<HTMLElement>(".sheet-card .editable [data-slot]", "dragover", (_el, e) => e.preventDefault());
+  on<HTMLElement>(".sheet-card .editable [data-slot]", "drop", (el, e) => {
+    e.preventDefault();
+    if (dragged) void performMove(dragged, Number(el.dataset.slot));
+  });
+  const activateCell = (el: HTMLElement) => {
+    const slot = Number(el.dataset.slot);
+    const occupant = hero.traits.find((trait) => trait.slot === slot);
+    if (movingTrait) {
+      if (occupant?.id === movingTrait) {
+        movingTrait = null;
+        render();
+      } else void performMove(movingTrait, slot);
+    } else if (occupant) {
+      movingTrait = occupant.id;
+      render();
+      document.querySelector<HTMLElement>(`[data-slot="${slot}"]`)?.focus();
+    }
+  };
+  on<HTMLElement>(".sheet-card .editable [data-slot]", "click", (el, e) => {
+    if ((e.target as Element).closest("button,input,select,textarea")) return;
+    activateCell(el);
+  });
+  on<HTMLElement>(".sheet-card .editable [data-slot]", "keydown", (el, e) => {
+    const key = (e as KeyboardEvent).key;
+    if ((e.target as Element) !== el) return;
+    if (key === "Enter" || key === " ") {
+      e.preventDefault();
+      activateCell(el);
+    } else if (key === "Escape" && movingTrait) {
+      movingTrait = null;
+      render();
+    }
+  });
+}
+
+function bindTest(): void {
+  on("#publish", "click", async (el) => {
+    const input = parseTestInput({ action: value("#action"), positive: value("#positive"), negative: value("#negative"), drawCount: value("#draw-count") });
+    if (!input) return toastError(t().invalid);
+    const isGM = canNarrate();
+    const ok = await updateRoom((r) => {
+      const previous = r.active;
+      if (!canShareTest(previous, self.id, isGM)) {
+        toastError(fill(m().testBusy, { name: previous?.playerName || t().hero }));
+        return false;
+      }
+      // Updating your own unrevealed test keeps the narrator's settings for it.
+      const keep = previous && !previous.revealed && previous.playerId === self.id ? previous : undefined;
+      const playerName = hero.name || self.name;
+      r.active = {
+        testId: uid(),
+        revealed: false,
+        playerId: self.id,
+        playerName,
+        ...input,
+        difficulty: keep?.difficulty ?? input.negative,
+        danger: keep?.danger ?? 1,
+        crucial: keep?.crucial ?? false,
+        locked: keep?.locked ?? false,
+      };
+      r.timeline.push(event("test", L("Test shared", "Prova condivisa"), input.action, playerName));
+    });
+    if (ok) {
+      setPrivateDraw(null);
+      clearDrafts(el.closest("[data-draft-scope]"));
+      render();
+    }
+  });
+  on("#clear", "click", async () => {
+    const ok = await updateRoom((r) => {
+      if (!canClearTest(r.active, self.id, canNarrate())) return false;
+      delete r.active;
+    });
+    if (ok) setPrivateDraw(null);
+  });
+  on("#draw", "click", () => {
+    const a = room.active;
+    if (!canDraw(a, self.id, canNarrate()) || !a) return;
+    if (privateDraw && privateDraw.testId === a.testId) return; // one private draw per test
+    setPrivateDraw({ ...a, id: uid(), tokens: drawTokens(a, randomIndex), revealedAt: now() });
+    render();
+  });
+  on("#reveal", "click", async () => {
+    const draw = privateDraw;
+    if (!draw) return;
+    const positives = draw.tokens.filter((x) => x === "positive").length;
+    const negatives = draw.tokens.length - positives;
+    let stale = false;
+    const ok = await updateRoom((r) => {
+      if (!r.active || r.active.testId !== draw.testId || r.active.revealed) {
+        stale = true;
+        return false;
+      }
+      r.active.revealed = true;
+      r.history.push({ ...draw, revealed: true, revealedAt: now() });
+      r.complicationPool = Math.min(999, r.complicationPool + negatives);
+      r.timeline.push(event("draw", L("Draw revealed", "Estrazione rivelata"), `P ${positives} / N ${negatives} · ${draw.action}`, draw.playerName));
+    });
+    if (ok || stale) setPrivateDraw(null);
+    if (stale) {
+      toastError(L("The test changed before you revealed. Draw again for the current test.", "La prova è cambiata prima della rivelazione. Estrai di nuovo per la prova attuale."));
+      render();
+    }
+  });
+}
+
+function bindTimelineAndCodex(): void {
+  on("#add-timeline-note", "click", async (el) => {
+    const title = clip(value("#timeline-title"), LIMITS.timelineTitle);
+    if (!title || !canNarrate()) return;
+    const detail = clip(value("#timeline-detail"), LIMITS.timelineDetail);
+    const shared = checked("#timeline-shared");
+    const scope = el.closest("[data-draft-scope]");
+    if (await updateRoom((r) => void r.timeline.push(event("note", title, detail, self.name, shared)))) {
+      clearDrafts(scope);
+      render();
+    }
+  });
+  const clearTimeline = document.querySelector<HTMLButtonElement>("#clear-timeline");
+  if (clearTimeline) confirmByRepeat(clearTimeline, m().confirmClear, () => void updateRoom((r) => void (r.timeline = [])));
+  on<HTMLButtonElement>("[data-delete-event]", "click", (el) => void updateRoom((r) => void (r.timeline = r.timeline.filter((x) => x.id !== el.dataset.deleteEvent))));
+  on<HTMLButtonElement>("[data-timeline-filter]", "click", (el) => {
+    timelineFilter = el.dataset.timelineFilter!;
+    render();
+  });
+
+  on("#add-codex-entry", "click", async (el) => {
+    if (!canNarrate()) return;
+    const title = clip(value("#codex-title"), LIMITS.codexTitle);
+    if (!title) return;
+    const category = value("#codex-category") as CodexCategory;
+    const detail = clip(value("#codex-detail"), LIMITS.codexDetail);
+    const gmOnly = checked("#codex-gm-only");
+    const scope = el.closest("[data-draft-scope]");
+    if (await updateRoom((r) => void r.codex.push({ id: uid(), category, title, detail, gmOnly, updatedAt: now() }))) {
+      clearDrafts(scope);
+      render();
+    }
+  });
+  on<HTMLButtonElement>("[data-delete-codex]", "click", (el) => {
+    if (canNarrate()) void updateRoom((r) => void (r.codex = r.codex.filter((x) => x.id !== el.dataset.deleteCodex)));
+  });
+  on("#codex-search", "input", () => applyCodexFilter());
+  on("#codex-filter", "change", () => applyCodexFilter());
+}
+
+function bindCampaignTools(): void {
+  on("#add-npc", "click", async (el) => {
+    if (!canNarrate()) return;
+    const name = clip(value("#npc-name"), LIMITS.npcName);
+    if (!name) return;
+    const npc = {
+      id: uid(),
+      name,
+      portrait: "",
+      traits: clip(value("#npc-traits"), LIMITS.npcField),
+      motivation: clip(value("#npc-motivation"), LIMITS.npcField),
+      secrets: clip(value("#npc-secrets"), LIMITS.npcSecrets),
+      status: clip(value("#npc-status"), LIMITS.npcField),
+      gmOnly: true,
+      updatedAt: now(),
+    };
+    const scope = el.closest("[data-draft-scope]");
+    if (await updateRoom((r) => void r.npcs.push(npc))) {
+      clearDrafts(scope);
+      render();
+    }
+  });
+  on<HTMLButtonElement>("[data-delete-npc]", "click", (el) => void updateRoom((r) => void (r.npcs = r.npcs.filter((x) => x.id !== el.dataset.deleteNpc))));
+
+  on("#add-fate", "click", async (el) => {
+    if (!canNarrate()) return;
+    const title = clip(value("#fate-title"), LIMITS.fateTitle);
+    if (!title) return;
+    const status = FATE_STATUSES.find((s) => s === value("#fate-status")) ?? "open";
+    const thread: FateThread = {
+      id: uid(),
+      title,
+      detail: clip(value("#fate-detail"), LIMITS.fateDetail),
+      status,
+      characters: clip(value("#fate-characters"), LIMITS.fateCharacters).split(",").map((v) => v.trim()).filter(Boolean).slice(0, 20),
+      scene: clip(value("#fate-scene"), LIMITS.fateScene),
+      updatedAt: now(),
+    };
+    const scope = el.closest("[data-draft-scope]");
+    if (await updateRoom((r) => void r.fateThreads.push(thread))) {
+      clearDrafts(scope);
+      render();
+    }
+  });
+  on<HTMLSelectElement>("[data-fate-status]", "change", (el) => {
+    const status = FATE_STATUSES.find((s) => s === el.value);
+    if (!status) return;
+    void updateRoom((r) => {
+      const thread = r.fateThreads.find((x) => x.id === el.dataset.fateStatus);
+      if (!thread) return false;
+      thread.status = status;
+      thread.updatedAt = now();
+    });
+  });
+  on<HTMLButtonElement>("[data-delete-fate]", "click", (el) => void updateRoom((r) => void (r.fateThreads = r.fateThreads.filter((x) => x.id !== el.dataset.deleteFate))));
+
+  on("#add-relation", "click", async (el) => {
+    if (!canNarrate()) return;
+    const from = clip(value("#relation-from"), LIMITS.relationName);
+    const to = clip(value("#relation-to"), LIMITS.relationName);
+    if (!from || !to) return;
+    const relation = {
+      id: uid(),
+      from,
+      to,
+      kind: clip(value("#relation-kind"), LIMITS.relationKind),
+      strength: Math.max(-3, Math.min(3, Math.trunc(Number(value("#relation-strength"))) || 0)),
+      gmOnly: checked("#relation-gm-only"),
+      updatedAt: now(),
+    };
+    const scope = el.closest("[data-draft-scope]");
+    if (await updateRoom((r) => void r.relationships.push(relation))) {
+      clearDrafts(scope);
+      render();
+    }
+  });
+  on<HTMLButtonElement>("[data-delete-relation]", "click", (el) => void updateRoom((r) => void (r.relationships = r.relationships.filter((x) => x.id !== el.dataset.deleteRelation))));
+
+  on("#generate-recap", "click", () => {
+    if (!canNarrate()) return;
+    void updateRoom((r) => {
+      const keyEvents = r.timeline
+        .filter((x) => x.shared)
+        .slice(-12)
+        .reverse()
+        .map((x) => (x.detail ? `${x.title}: ${x.detail}` : x.title))
+        .slice(0, 5);
+      const questions = r.fateThreads.filter((x) => x.status !== "resolved").map((x) => x.title);
+      const session = `${L("Session", "Sessione")} ${r.sessionNumber}`;
+      const summary = r.activeScene ? `${session} — ${r.activeScene}.` : `${session}.`;
+      r.recaps.push({ id: uid(), summary, keyEvents, questions, createdAt: now() });
+    });
+  });
+}
+
+function bindNarratorConsole(): void {
+  on<HTMLInputElement>("#session-number", "change", (el) => {
+    const n = Math.trunc(Number(el.value));
+    if (!Number.isFinite(n) || n < 1 || n > 9999) return toastError(L("Session must be a whole number from 1 to 9999.", "La sessione deve essere un numero intero da 1 a 9999."));
+    void updateRoom((r) => void (r.sessionNumber = n));
+  });
+  on<HTMLInputElement>("#active-scene", "change", (el) => {
+    const scene = clip(el.value, LIMITS.activeScene);
+    void updateRoom((r) => void (r.activeScene = scene));
+  });
+  on("#gm-save-test", "click", async () => {
+    const settings = parseNarratorSettings({ difficulty: value("#gm-difficulty"), danger: value("#gm-danger") });
+    if (!settings) return toastError(m().invalidNarrator);
+    const crucial = checked("#gm-crucial");
+    const locked = checked("#gm-locked");
+    await updateRoom((r) => {
+      const a = r.active;
+      if (!a) return false;
+      if (a.positive + settings.difficulty < 1) {
+        toastError(t().invalid);
+        return false;
+      }
+      const bagChanged = a.negative !== settings.difficulty;
+      a.difficulty = settings.difficulty;
+      a.negative = settings.difficulty;
+      a.danger = settings.danger;
+      a.crucial = crucial;
+      a.locked = locked;
+      a.drawCount = Math.max(1, Math.min(a.drawCount, a.positive + a.negative, 4));
+      if (bagChanged) a.testId = uid(); // a private draw from the old bag is no longer valid
+    });
+  });
+  on("#add-complication", "click", async (el) => {
+    const text = clip(value("#new-complication"), LIMITS.complication);
+    if (!text) return;
+    const scope = el.closest("[data-draft-scope]");
+    const ok = await updateRoom((r) => {
+      r.complications.push({ id: uid(), text, spent: false, createdAt: now() });
+      r.timeline.push(event("complication", L("Complication added", "Complicazione aggiunta"), text));
+    });
+    if (ok) {
+      clearDrafts(scope);
+      render();
+    }
+  });
+  on<HTMLInputElement>("[data-spend-complication]", "change", (el) => {
+    void updateRoom((r) => {
+      const item = r.complications.find((x) => x.id === el.dataset.spendComplication);
+      if (!item) return false;
+      item.spent = el.checked;
+    });
+  });
+  on<HTMLButtonElement>("[data-delete-complication]", "click", (el) => void updateRoom((r) => void (r.complications = r.complications.filter((x) => x.id !== el.dataset.deleteComplication))));
+  on<HTMLButtonElement>("[data-pool]", "click", (el) => {
+    const delta = Number(el.dataset.pool);
+    void updateRoom((r) => void (r.complicationPool = Math.max(0, Math.min(999, r.complicationPool + delta))));
+  });
+  on<HTMLInputElement>("[data-scene-status]", "change", (el) => {
+    const id = el.dataset.sceneStatus!;
+    const outOfScene = el.checked;
+    const target = party.find((p) => p.id === id);
+    const name = heroOf(id).name || target?.name || (id === self.id ? self.name : t().hero);
+    void updateRoom((r) => {
+      r.heroStatuses[id] = { ...(r.heroStatuses[id] ?? { gmNote: "" }), outOfScene };
+      r.timeline.push(event("scene", outOfScene ? L("Left the scene", "Fuori scena") : L("Returned to the scene", "Rientra in scena"), name));
+    });
+  });
+  on<HTMLTextAreaElement>("[data-gm-note]", "change", (el) => {
+    const id = el.dataset.gmNote!;
+    const gmNote = el.value.slice(0, LIMITS.gmNote);
+    void updateRoom((r) => void (r.heroStatuses[id] = { ...(r.heroStatuses[id] ?? { outOfScene: false }), gmNote }));
+  });
+  on<HTMLInputElement>("[data-misfortune-text]", "change", async (el) => {
+    const [playerId, indexText] = el.dataset.misfortuneText!.split(":");
+    const index = Number(indexText);
+    if (playerId !== self.id || !hero.misfortunes[index]) return;
+    hero.misfortunes[index].label = el.value.slice(0, LIMITS.misfortune);
+    await saveHero();
+  });
+  on<HTMLButtonElement>("[data-misfortune-delta]", "click", (el) => {
+    const [playerId, indexText, deltaText] = el.dataset.misfortuneDelta!.split(":");
+    const index = Number(indexText);
+    const delta = Number(deltaText);
+    void updateRoom((r) => {
+      const counts = [...(r.misfortuneTokens[playerId] ?? [0, 0, 0, 0])];
+      counts[index] = Math.max(0, Math.min(99, (counts[index] || 0) + delta));
+      r.misfortuneTokens[playerId] = counts;
+    });
+  });
+  on<HTMLButtonElement>("[data-trigger-misfortune]", "click", (el) => {
+    const [playerId, indexText] = el.dataset.triggerMisfortune!.split(":");
+    const index = Number(indexText);
+    const target = heroOf(playerId);
+    const misfortune = target.misfortunes[index];
+    if (!misfortune?.label) return;
+    void updateRoom((r) => {
+      const counts = [...(r.misfortuneTokens[playerId] ?? [0, 0, 0, 0])];
+      const used = Math.max(1, counts[index] || 0);
+      counts[index] = 0;
+      r.misfortuneTokens[playerId] = counts;
+      r.timeline.push(event("complication", L("Misfortune inflicted", "Sventura inflitta"), `${target.name || t().hero}: ${misfortune.label} (${used} N)`));
+    });
+  });
+
+  // Character creation rules.
+  on<HTMLButtonElement>("[data-import-paste]", "click", (button) => {
+    const category = button.dataset.importPaste;
+    if (!isCharacterCategory(category)) return;
+    const source = document.querySelector<HTMLTextAreaElement>(`[data-import-text="${category}"]`);
+    if (source && importCharacterOptions(category, source.value)) {
+      source.value = "";
+      forgetDraft(source);
+    }
+  });
+  on<HTMLInputElement>("[data-import-file]", "change", async (input) => {
+    const category = input.dataset.importFile;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!isCharacterCategory(category) || !file) return;
+    if (file.size > 100000) return setCharacterImportStatus(category, campaignCopy().importFileTooLarge);
+    try {
+      importCharacterOptions(category, await file.text());
+    } catch (error) {
+      console.error("Unable to read character option file", error);
+      setCharacterImportStatus(category, campaignCopy().importReadError);
+    }
+  });
+  on("#save-creation-rules", "click", async (el) => {
+    if (!canNarrate()) return;
+    const creationRules = { ...campaign.creationRules };
+    for (const category of CHARACTER_CATEGORIES) {
+      const mode = value(`[data-rule-mode="${category}"]`);
+      const options = value(`[data-rule-options="${category}"]`).split(/\r?\n/).map((option) => option.trim()).filter(Boolean);
+      const unique = options.filter((option, index, list) => list.findIndex((v) => v.toLocaleLowerCase() === option.toLocaleLowerCase()) === index);
+      if (options.length > 20 || unique.some((option) => option.length > 80) || options.length !== unique.length) return toastError(campaignCopy().invalidRules);
+      if (mode !== "open" && mode !== "suggestions" && mode !== "restricted") return;
+      creationRules[category] = { mode, options: unique };
+    }
+    clearDrafts(el.closest("[data-draft-scope]"));
+    await saveCampaign({ ...campaign, creationRules });
+  });
+  on<HTMLSelectElement>("#theme-select", "change", (el) => {
+    if (isThemeId(el.value)) void saveCampaign({ ...campaign, theme: el.value });
+  });
+}
+
+function bind(): void {
+  bindHeroSheet();
+  bindTest();
+  bindTimelineAndCodex();
+  bindCampaignTools();
+  bindNarratorConsole();
+  on("#copy-manifest", "click", async (button) => {
+    try {
+      await navigator.clipboard.writeText(MANIFEST_URL);
+      button.textContent = m().copied;
+      (button as HTMLButtonElement).disabled = true;
+    } catch {
+      const code = document.querySelector(".help-manifest");
+      if (code) {
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        const selection = window.getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+      }
+      notify(m().copyManual, "info", closeLabel());
+    }
+  });
+}
+
+// Header, tabs, language and view controls are handled once at document level.
+document.addEventListener("click", (e) => {
+  const target = e.target as Element;
+  if (target.closest("#expand-window")) {
+    expanded = !expanded;
+    if (OBR.isAvailable) {
+      void OBR.action.setWidth(expanded ? 1200 : 420);
+      void OBR.action.setHeight(expanded ? 900 : 680);
+    }
+    render();
+    return;
+  }
+  const tabButton = target.closest<HTMLElement>("[data-tab]");
+  if (tabButton?.dataset.tab) {
+    tab = tabButton.dataset.tab;
+    movingTrait = null;
+    editingTrait = null;
+    render();
+    document.querySelector<HTMLElement>(`#tab-${tab}`)?.focus();
+    return;
+  }
+  const viewButton = target.closest<HTMLElement>("[data-view]");
+  if (viewButton?.dataset.view === "narrator" || viewButton?.dataset.view === "player") {
+    setViewMode(viewButton.dataset.view);
+    return;
+  }
+  const langButton = target.closest<HTMLElement>("[data-lang]");
+  if (langButton?.dataset.lang === "it" || langButton?.dataset.lang === "en") {
+    language = langButton.dataset.lang;
+    writeLocal(LANG_KEY, language);
+    render();
+  }
+});
+
+// Arrow keys move between tabs (WAI-ARIA tabs pattern).
+document.addEventListener("keydown", (e) => {
+  const current = (e.target as Element).closest?.<HTMLElement>('[role="tab"]');
+  if (!current || (e.key !== "ArrowRight" && e.key !== "ArrowLeft" && e.key !== "Home" && e.key !== "End")) return;
+  const tabs = Array.from(document.querySelectorAll<HTMLElement>('[role="tab"]'));
+  const index = tabs.indexOf(current);
+  const next =
+    e.key === "Home" ? tabs[0] : e.key === "End" ? tabs[tabs.length - 1] : tabs[(index + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length];
+  e.preventDefault();
+  next?.click();
+});
+
+// ---- Start-up -----------------------------------------------------------------
+
+async function start(): Promise<void> {
+  installDraftTracking();
+  if (!OBR.isAvailable) {
+    campaign = normaliseCampaign(readLocalJson(LOCAL_CAMPAIGN));
+    loaded = true;
+    render();
+    return;
   }
   render();
-  return;
- }
- const tabButton=(e.target as Element).closest<HTMLElement>("[data-tab]");
- if(tabButton?.dataset.tab){tab=tabButton.dataset.tab;render();return}
- const viewButton=(e.target as Element).closest<HTMLElement>("[data-view]");
- if(viewButton?.dataset.view==="narrator"||viewButton?.dataset.view==="player"){setViewMode(viewButton.dataset.view);return}
- const langButton=(e.target as Element).closest<HTMLElement>("[data-lang]");
- if(langButton?.dataset.lang){language=langButton.dataset.lang as Language;localStorage.setItem(LANG_KEY,language);render()}
-});
-start();
+  try {
+    await new Promise<void>((resolve) => OBR.onReady(() => resolve()));
+    const [name, role, roomMetadata, playerMetadata, players] = await Promise.all([
+      OBR.player.getName(),
+      OBR.player.getRole(),
+      OBR.room.getMetadata(),
+      OBR.player.getMetadata(),
+      OBR.party.getPlayers(),
+    ]);
+    self = { id: OBR.player.id, name, role };
+    selectedPlayerId = self.id;
+    party = players;
+    applyRoomMetadata(roomMetadata);
+    const shared = normaliseHero(playerMetadata[HERO_KEY]);
+    loaded = true;
+    if (shared.updatedAt !== ZERO_DATE) hero = shared;
+    else await saveHero();
+    OBR.room.onMetadataChange((metadata) => {
+      applyRoomMetadata(metadata);
+      render();
+    });
+    OBR.party.onChange((players) => {
+      party = players;
+      render();
+    });
+    OBR.player.onChange((player) => {
+      const shared = normaliseHero(player.metadata[HERO_KEY]);
+      if (shared.updatedAt !== ZERO_DATE) hero = shared;
+      self = { ...self, name: player.name, role: player.role };
+      render();
+    });
+    render();
+  } catch (error) {
+    console.error("Unable to start the extension", error);
+    renderLoadError();
+  }
+}
+
+void start();
